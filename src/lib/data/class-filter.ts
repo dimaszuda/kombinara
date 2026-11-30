@@ -12,3 +12,13 @@ export function classFilterSql(column: string, classIds: number[] | undefined): 
     ? Prisma.sql`AND ${Prisma.raw(column)} IN (${Prisma.join(classIds)})`
     : Prisma.sql`AND FALSE`;
 }
+
+/**
+ * Hanya baris milik akun ber-role siswa. Guru yang mencoba aplikasi sebagai siswa (punya baris `students`)
+ * tidak ikut dihitung di grafik. Menggantikan daftar ID akun tes yang dulu di-hardcode.
+ *
+ * @param userIdColumn - kolom `students.user_id` di query (mis. "s.user_id"), dari kode, bukan input user.
+ */
+export function siswaOnlySql(userIdColumn: string): Prisma.Sql {
+  return Prisma.sql`AND EXISTS (SELECT 1 FROM users su WHERE su.user_id = ${Prisma.raw(userIdColumn)} AND su.role = 'siswa')`;
+}

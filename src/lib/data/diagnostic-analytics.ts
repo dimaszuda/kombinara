@@ -12,7 +12,7 @@
 
 import { prisma } from "@/lib/prisma/client";
 import { Prisma } from "@prisma/client";
-import { classFilterSql } from "@/lib/data/class-filter";
+import { classFilterSql, siswaOnlySql } from "@/lib/data/class-filter";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -52,15 +52,13 @@ interface DiagnosticFilter {
   studentIds?: number[];
   /** Filter by attempt_number. If "latest", take the max attempt_number per student. */
   attempt?: number | "latest";
-  /** Exclude specific student IDs (e.g. test accounts) */
-  excludeStudentIds?: number[];
 }
 
 function buildFilterClauses(filter: DiagnosticFilter): {
   classWhere: Prisma.Sql;
   studentWhere: Prisma.Sql;
   attemptWhere: Prisma.Sql;
-  studentExclude: Prisma.Sql;
+  siswaOnly: Prisma.Sql;
 } {
   const classWhere = classFilterSql("s.class_id", filter.classIds);
 
@@ -68,9 +66,7 @@ function buildFilterClauses(filter: DiagnosticFilter): {
     ? Prisma.sql`AND da.student_id IN (${Prisma.join(filter.studentIds)})`
     : Prisma.empty;
 
-  const studentExclude = filter.excludeStudentIds && filter.excludeStudentIds.length > 0
-    ? Prisma.sql`AND da.student_id NOT IN (${Prisma.join(filter.excludeStudentIds)})`
-    : Prisma.empty;
+  const siswaOnly = siswaOnlySql("s.user_id");
 
   let attemptWhere: Prisma.Sql;
   if (filter.attempt === "latest") {
@@ -87,7 +83,7 @@ function buildFilterClauses(filter: DiagnosticFilter): {
     attemptWhere = Prisma.empty;
   }
 
-  return { classWhere, studentWhere, attemptWhere, studentExclude };
+  return { classWhere, studentWhere, attemptWhere, siswaOnly };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -107,7 +103,7 @@ function buildFilterClauses(filter: DiagnosticFilter): {
 export async function getDiagnosticScoreDistribution(
   filter: DiagnosticFilter = {}
 ): Promise<ScoreDistributionItem[]> {
-  const { classWhere, studentWhere, studentExclude } =
+  const { classWhere, studentWhere, siswaOnly } =
     buildFilterClauses(filter);
 
   const rows = await prisma.$queryRaw<Array<{ total_score: number; jumlah_siswa: bigint }>>`
@@ -119,7 +115,7 @@ export async function getDiagnosticScoreDistribution(
     WHERE da.total_score IS NOT NULL
       ${classWhere}
       ${studentWhere}
-      ${studentExclude}
+      ${siswaOnly}
     GROUP BY da.total_score
     ORDER BY da.total_score DESC
   `;
@@ -158,7 +154,7 @@ export async function getDiagnosticScoreDistribution(
 export async function getDiagnosticDurationScatter(
   filter: DiagnosticFilter = {}
 ): Promise<DurationScatterItem[]> {
-  const { classWhere, studentWhere, studentExclude } = buildFilterClauses(filter);
+  const { classWhere, studentWhere, siswaOnly } = buildFilterClauses(filter);
 
   const rows = await prisma.$queryRaw<Array<{
     total_score: number;
@@ -188,7 +184,7 @@ export async function getDiagnosticDurationScatter(
         AND da.total_score IS NOT NULL
         ${classWhere}
         ${studentWhere}
-        ${studentExclude}
+        ${siswaOnly}
     )
     SELECT
       total_score,
@@ -226,7 +222,7 @@ export async function getDiagnosticDurationScatter(
 export async function getDiagnosticAttemptDistribution(
   filter: DiagnosticFilter = {}
 ): Promise<AttemptDistributionItem[]> {
-  const { classWhere, studentWhere, studentExclude } =
+  const { classWhere, studentWhere, siswaOnly } =
     buildFilterClauses(filter);
 
   const rows = await prisma.$queryRaw<Array<{ attempt_number: number; count: bigint }>>`
@@ -238,7 +234,7 @@ export async function getDiagnosticAttemptDistribution(
     WHERE da.status = 'passed'
       ${classWhere}
       ${studentWhere}
-      ${studentExclude}
+      ${siswaOnly}
     GROUP BY da.attempt_number
     ORDER BY da.attempt_number
   `;

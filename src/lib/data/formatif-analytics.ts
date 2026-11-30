@@ -11,7 +11,7 @@
 
 import { prisma } from "@/lib/prisma/client";
 import { Prisma } from "@prisma/client";
-import { classFilterSql } from "@/lib/data/class-filter";
+import { classFilterSql, siswaOnlySql } from "@/lib/data/class-filter";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -111,14 +111,12 @@ interface FormatifFilter {
   conceptIds?: string[];
   /** Filter by attempt number. "latest" = ambil submission terbaru per (student, concept). Number = ambil percobaan ke-n. */
   attempt?: number | "latest";
-  /** Exclude specific student IDs (e.g. test accounts) */
-  excludeStudentIds?: number[];
 }
 
 function buildFormatifFilterClauses(filter: FormatifFilter): {
   classWhere: Prisma.Sql;
   conceptWhere: Prisma.Sql;
-  studentExclude: Prisma.Sql;
+  siswaOnly: Prisma.Sql;
 } {
   const classWhere = classFilterSql("s.class_id", filter.classIds);
 
@@ -127,12 +125,9 @@ function buildFormatifFilterClauses(filter: FormatifFilter): {
       ? Prisma.sql`AND afs.concept_id IN (${Prisma.join(filter.conceptIds.map((m) => Prisma.sql`${m}`))})`
       : Prisma.empty;
 
-  const studentExclude =
-    filter.excludeStudentIds && filter.excludeStudentIds.length > 0
-      ? Prisma.sql`AND afs.student_id NOT IN (${Prisma.join(filter.excludeStudentIds)})`
-      : Prisma.empty;
+  const siswaOnly = siswaOnlySql("s.user_id");
 
-  return { classWhere, conceptWhere, studentExclude };
+  return { classWhere, conceptWhere, siswaOnly };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -163,7 +158,7 @@ function buildFormatifFilterClauses(filter: FormatifFilter): {
 export async function getFormatifScoreDistribution(
   filter: FormatifFilter = {}
 ): Promise<FormatifScoreDistributionItem[]> {
-  const { classWhere, conceptWhere, studentExclude } =
+  const { classWhere, conceptWhere, siswaOnly } =
     buildFormatifFilterClauses(filter);
 
   const rows = await prisma.$queryRaw<
@@ -188,7 +183,7 @@ export async function getFormatifScoreDistribution(
     WHERE afs.total_score IS NOT NULL
       ${classWhere}
       ${conceptWhere}
-      ${studentExclude}
+      ${siswaOnly}
     GROUP BY score_range
     ORDER BY score_range
   `;
@@ -217,7 +212,7 @@ export async function getFormatifScoreDistribution(
 export async function getFormatifStats(
   filter: FormatifFilter = {}
 ): Promise<FormatifStats> {
-  const { classWhere, conceptWhere, studentExclude } =
+  const { classWhere, conceptWhere, siswaOnly } =
     buildFormatifFilterClauses(filter);
 
   const rows = await prisma.$queryRaw<
@@ -241,7 +236,7 @@ export async function getFormatifStats(
     WHERE afs.total_score IS NOT NULL
       ${classWhere}
       ${conceptWhere}
-      ${studentExclude}
+      ${siswaOnly}
   `;
 
   if (rows.length === 0) {
@@ -295,10 +290,7 @@ export async function getFormatifDurationScatter(
       ? Prisma.sql`AND afs.concept_id IN (${Prisma.join(filter.conceptIds.map((m) => Prisma.sql`${m}`))})`
       : Prisma.empty;
 
-  const studentExclude =
-    filter.excludeStudentIds && filter.excludeStudentIds.length > 0
-      ? Prisma.sql`AND afa.student_id NOT IN (${Prisma.join(filter.excludeStudentIds)})`
-      : Prisma.empty;
+  const siswaOnly = siswaOnlySql("s.user_id");
 
   const rows = await prisma.$queryRaw<
     Array<{
@@ -330,7 +322,7 @@ export async function getFormatifDurationScatter(
         AND afs.total_score IS NOT NULL
         ${classWhere}
         ${conceptWhere}
-        ${studentExclude}
+        ${siswaOnly}
       ORDER BY durasi_menit DESC
     )
     SELECT
@@ -377,10 +369,7 @@ export async function getFormatifAttemptDistribution(
 ): Promise<FormatifAttemptDistributionItem[]> {
   const classWhere = classFilterSql("s.class_id", filter.classIds);
 
-  const studentExclude =
-    filter.excludeStudentIds && filter.excludeStudentIds.length > 0
-      ? Prisma.sql`AND afa.student_id NOT IN (${Prisma.join(filter.excludeStudentIds)})`
-      : Prisma.empty;
+  const siswaOnly = siswaOnlySql("s.user_id");
 
   const rows = await prisma.$queryRaw<
     Array<{
@@ -397,7 +386,7 @@ export async function getFormatifAttemptDistribution(
       JOIN public.students s ON afa.student_id = s.student_id
       WHERE 1=1
         ${classWhere}
-        ${studentExclude}
+        ${siswaOnly}
       GROUP BY afa.student_id, afa.module_id
     )
     SELECT
