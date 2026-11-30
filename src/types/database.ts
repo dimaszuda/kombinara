@@ -9,10 +9,10 @@ export type Database = {
         Row: Record<string, unknown>;
         Insert: Record<string, unknown>;
         Update: Record<string, unknown>;
-        Relationships: any[];
+        Relationships: [];
       };
     };
-    Views: { [key: string]: any };
-    Functions: { [key: string]: any };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
   };
 };

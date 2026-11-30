@@ -1411,7 +1411,7 @@ export default function AktivitasKombinasi2() {
               <p className="text-sm font-medium text-ink">
                 Lengkapi tabel berikut:
               </p>
-              <p className="text-[11px] text-muted italic mb-2">💡 Kolom "Subtotal" dan "Total": cukup masukkan jawaban akhirnya saja.</p>
+              <p className="text-[11px] text-muted italic mb-2">💡 Kolom &quot;Subtotal&quot; dan &quot;Total&quot;: cukup masukkan jawaban akhirnya saja.</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm border-collapse">
                   <thead>
@@ -1520,7 +1520,7 @@ export default function AktivitasKombinasi2() {
               <p className="text-sm font-medium text-ink mb-2">
                 Panitia yang <strong>melanggar syarat</strong> (kurang dari 2 perempuan):
               </p>
-              <p className="text-[11px] text-muted italic -mt-1 mb-2">💡 Kolom "Perhitungan" isi rumusnya, kolom "Subtotal" isi hasil akhirnya saja.</p>
+              <p className="text-[11px] text-muted italic -mt-1 mb-2">💡 Kolom &quot;Perhitungan&quot; isi rumusnya, kolom &quot;Subtotal&quot; isi hasil akhirnya saja.</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm border-collapse">
                   <thead>
@@ -1674,7 +1674,7 @@ export default function AktivitasKombinasi2() {
                 onChange={setSimulasiB}
               />
 
-              <p className="text-[11px] text-muted italic mb-2 mt-3">💡 Kolom "Subtotal" dan "Total": cukup masukkan jawaban akhirnya saja.</p>
+              <p className="text-[11px] text-muted italic mb-2 mt-3">💡 Kolom &quot;Subtotal&quot; dan &quot;Total&quot;: cukup masukkan jawaban akhirnya saja.</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm border-collapse">
                   <thead>

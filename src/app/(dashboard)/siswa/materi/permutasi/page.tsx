@@ -6,11 +6,7 @@ import PermutasiContent from "@/components/materi/sections/permutasi/Permutasi";
 import ChatbotShell from "@/components/materi/ChatbotShell";
 import SelectionToolbar from "@/components/materi/SelectionToolbar";
 import type { TocSection } from "@/components/materi/TableContent";
-
-/** Status respons dari /api/permutasi/status */
-interface PermutasiStatusResponse {
-  sections: Record<string, "locked" | "unlocked" | "completed">;
-}
+import type { SectionStatusResponse } from "@/types";
 
 // ── TOC Data untuk Permutasi ─────────────────────────────────────
 const PERMUTASI_TOC: TocSection[] = [
@@ -73,30 +69,29 @@ export default function PermutasiPage() {
         if (cancelled) return;
 
         // 2. Fetch status dari backend
-        const res = await fetch("/api/permutasi/status");
+        const res = await fetch(
+          "/api/student-section-status?concept_id=permutasi_r_unsur_dari_n_unsur&concept_id=permutasi_dengan_unsur_sama&concept_id=permutasi_siklis"
+        );
         if (!res.ok || cancelled) return;
 
-        const data: PermutasiStatusResponse = await res.json();
-
-        // Build section-key → status lookup
-        const s = data.sections;
+        const { sections: s }: SectionStatusResponse = await res.json();
 
         // Concept 1: permutasi_r_unsur_dari_n_unsur → component sections 0,1,2
-        const c1Eksplorasi = s["permutasi_r_unsur_dari_n_unsur:eksplorasi_kontekstual"];
-        const c1Deep = s["permutasi_r_unsur_dari_n_unsur:aktivitas_deep_learning"];
-        const c1Penjelasan = s["permutasi_r_unsur_dari_n_unsur:penjelasan_konsep"];
+        const c1Eksplorasi = s.permutasi_r_unsur_dari_n_unsur?.eksplorasi_kontekstual;
+        const c1Deep = s.permutasi_r_unsur_dari_n_unsur?.aktivitas_deep_learning;
+        const c1Penjelasan = s.permutasi_r_unsur_dari_n_unsur?.penjelasan_konsep;
 
         // Concept 2: permutasi_dengan_unsur_sama → component sections 3,4,5
-        const c2Eksplorasi = s["permutasi_dengan_unsur_sama:eksplorasi_kontekstual"];
-        const c2Deep = s["permutasi_dengan_unsur_sama:aktivitas_deep_learning"];
-        const c2Penjelasan = s["permutasi_dengan_unsur_sama:penjelasan_konsep"];
+        const c2Eksplorasi = s.permutasi_dengan_unsur_sama?.eksplorasi_kontekstual;
+        const c2Deep = s.permutasi_dengan_unsur_sama?.aktivitas_deep_learning;
+        const c2Penjelasan = s.permutasi_dengan_unsur_sama?.penjelasan_konsep;
 
         // Concept 3: permutasi_siklis → component sections 6,7,8,9,10
-        const c3Eksplorasi = s["permutasi_siklis:eksplorasi_kontekstual"];
-        const c3Deep = s["permutasi_siklis:aktivitas_deep_learning"];
-        const c3Penjelasan = s["permutasi_siklis:penjelasan_konsep"];
-        const c3Contoh = s["permutasi_siklis:contoh_soal"];
-        const c3Refleksi = s["permutasi_siklis:refleksi_mini"];
+        const c3Eksplorasi = s.permutasi_siklis?.eksplorasi_kontekstual;
+        const c3Deep = s.permutasi_siklis?.aktivitas_deep_learning;
+        const c3Penjelasan = s.permutasi_siklis?.penjelasan_konsep;
+        const c3Contoh = s.permutasi_siklis?.contoh_soal;
+        const c3Refleksi = s.permutasi_siklis?.refleksi_mini;
 
         const cs: Record<number, boolean> = {};
 

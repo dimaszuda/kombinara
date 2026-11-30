@@ -5,11 +5,7 @@ import KombinasiContent from "@/components/materi/sections/kombinasi/Kombinasi";
 import ChatbotShell from "@/components/materi/ChatbotShell";
 import SelectionToolbar from "@/components/materi/SelectionToolbar";
 import type { TocSection } from "@/components/materi/TableContent";
-
-/** Status respons dari /api/kombinasi/status */
-interface KombinasiStatusResponse {
-  sections: Record<string, "locked" | "unlocked" | "completed">;
-}
+import type { SectionStatusResponse } from "@/types";
 
 // ── TOC Data untuk Kombinasi ─────────────────────────────────────
 const KOMBINASI_TOC: TocSection[] = [
@@ -47,10 +43,11 @@ export default function KombinasiPage() {
         if (cancelled) return;
 
         // 2. Fetch status dari backend
-        const res = await fetch("/api/kombinasi/status");
+        const res = await fetch("/api/student-section-status?concept_id=kombinasi");
         if (!res.ok || cancelled) return;
 
-        const data: KombinasiStatusResponse = await res.json();
+        const { sections }: SectionStatusResponse = await res.json();
+        const status = sections.kombinasi ?? {};
 
         // Build completed sections map
         const cs: Record<number, boolean> = {};
@@ -66,7 +63,7 @@ export default function KombinasiPage() {
         ];
 
         sectionOrder.forEach((section, i) => {
-          if (data.sections[section] === "completed") {
+          if (status[section] === "completed") {
             // Map DB section index to UI section index (permutasi_vs_kombinasi at index 5 shifts refleksi_mini)
             const uiIndex = section === "refleksi_mini" ? 6 : i;
             cs[uiIndex] = true;

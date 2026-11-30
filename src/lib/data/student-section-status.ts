@@ -14,7 +14,7 @@
  */
 
 import { prisma } from "@/lib/prisma/client";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // ═══════════════════════════════════════════════════════════════
@@ -468,13 +468,10 @@ export async function completeSectionAndUnlockNext(
   studentId: number,
   conceptId: string,
   section: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  tx?: any
+  tx?: Prisma.TransactionClient
 ): Promise<void> {
-  // tx is either a Prisma transaction client (from $transaction callback)
-  // or undefined (use the global prisma singleton).
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const db: PrismaClient = tx ?? prisma;
+  // tx = client transaksi pemanggil (dari $transaction), atau undefined → singleton prisma.
+  const db = tx ?? prisma;
 
   // ── Find current index in the unified ordered array ───────────
   const currentIndex = ALL_SECTIONS.findIndex(

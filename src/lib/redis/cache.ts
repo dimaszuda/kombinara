@@ -62,18 +62,6 @@ export async function cacheInvalidate(key: string): Promise<void> {
   }
 }
 
-/**
- * Hapus multiple keys sekaligus (batch invalidation).
- */
-export async function cacheInvalidateMany(keys: string[]): Promise<void> {
-  if (keys.length === 0) return;
-  try {
-    await redis.del(...keys);
-  } catch (err) {
-    logger.warn("redis:cache", "Gagal batch invalidasi", { count: keys.length, error: String(err) });
-  }
-}
-
 // ═══════════════════════════════════════════════════════════════
 // High-Level Patterns
 // ═══════════════════════════════════════════════════════════════
@@ -105,16 +93,4 @@ export async function cacheThrough<T>(
   await cacheSet(key, data, ttlSeconds);
 
   return data;
-}
-
-/**
- * Invalidate cache setelah write operation.
- * Panggil ini setelah berhasil UPDATE/DELETE di database.
- * 
- * @example
- * await prisma.user.update(...);
- * await invalidateAfterWrite(CACHE_KEYS.userProfile(userId));
- */
-export async function invalidateAfterWrite(...keys: string[]): Promise<void> {
-  await cacheInvalidateMany(keys);
 }

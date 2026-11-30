@@ -606,7 +606,7 @@ export function faktorialNumericMatch(jawaban: string, questionNumber: number): 
   if (lines.length !== expected.length) return false;
 
   for (let i = 0; i < lines.length; i++) {
-    let val = lines[i].replace(/^[a-d][).:]\s*/i, "").trim();
+    const val = lines[i].replace(/^[a-d][).:]\s*/i, "").trim();
     if (!val) return false;
     const num = safeEvaluate(val);
     if (num === null || Math.abs(num - expected[i]) > 1e-9) return false;

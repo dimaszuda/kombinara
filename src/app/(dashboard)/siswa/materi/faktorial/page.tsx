@@ -5,11 +5,7 @@ import FaktorialContent from "@/components/materi/sections/faktorial/Faktorial";
 import ChatbotShell from "@/components/materi/ChatbotShell";
 import SelectionToolbar from "@/components/materi/SelectionToolbar";
 import type { TocSection } from "@/components/materi/TableContent";
-
-/** Status respons dari /api/faktorial/status */
-interface FaktorialStatusResponse {
-  sections: Record<string, "locked" | "unlocked" | "completed">;
-}
+import type { SectionStatusResponse } from "@/types";
 
 // ── TOC Data untuk Faktorial ─────────────────────────────────────
 const FAKTORIAL_TOC: TocSection[] = [
@@ -52,19 +48,20 @@ export default function FaktorialPage() {
         if (cancelled) return;
 
         // 2. Fetch status dari backend
-        const res = await fetch("/api/faktorial/status");
+        const res = await fetch("/api/student-section-status?concept_id=faktorial");
         if (!res.ok || cancelled) return;
 
-        const data: FaktorialStatusResponse = await res.json();
+        const { sections }: SectionStatusResponse = await res.json();
+        const status = sections.faktorial ?? {};
 
         // Convert section-name-based status to index-based
         const cs: Record<number, boolean> = {};
-        if (data.sections["eksplorasi_kontekstual"] === "completed") cs[0] = true;
-        if (data.sections["aktivitas_deep_learning"] === "completed") cs[1] = true;
-        if (data.sections["penjelasan_konsep"] === "completed") cs[2] = true;
-        if (data.sections["contoh_soal"] === "completed") cs[3] = true;
-        if (data.sections["mengapa_corner"] === "completed") cs[4] = true;
-        if (data.sections["refleksi_mini"] === "completed") {
+        if (status["eksplorasi_kontekstual"] === "completed") cs[0] = true;
+        if (status["aktivitas_deep_learning"] === "completed") cs[1] = true;
+        if (status["penjelasan_konsep"] === "completed") cs[2] = true;
+        if (status["contoh_soal"] === "completed") cs[3] = true;
+        if (status["mengapa_corner"] === "completed") cs[4] = true;
+        if (status["refleksi_mini"] === "completed") {
           cs[5] = true;
           setAllDone(true);
         }

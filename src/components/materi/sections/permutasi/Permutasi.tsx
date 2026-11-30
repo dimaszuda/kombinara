@@ -1371,7 +1371,7 @@ function AktivitasDeepLearning1({ onComplete, readOnly = false, savedData }: { o
                     { no: 4, h1: "D", h2: "I", susunan: "DI", ro: false, h2v: adiR4H2, h2s: setAdiR4H2, susv: adiR4Sus, suss: setAdiR4Sus },
                     { no: 5, h1: "I", h2: "A", susunan: "IA", ro: false, h1v: adiR5H1, h1s: setAdiR5H1, h2v: adiR5H2, h2s: setAdiR5H2, susv: adiR5Sus, suss: setAdiR5Sus },
                     { no: 6, h1: "I", h2: "D", susunan: "ID", ro: false, h1v: adiR6H1, h1s: setAdiR6H1, h2v: adiR6H2, h2s: setAdiR6H2, susv: adiR6Sus, suss: setAdiR6Sus },
-                  ].map((row: any, i: number) => (
+                  ].map((row, i) => (
                       <tr key={i} className={i % 2 === 0 ? "bg-white" : "bg-[#DBFFD5]/30"}>
                         <td className="px-4 py-3 text-center font-medium text-[#346739]">{row.no}</td>
                         <td className="px-4 py-3 text-center text-[#2C2C2A]">
@@ -2107,7 +2107,7 @@ function EksplorasiKontekstual2({ onComplete, readOnly = false, savedData }: { o
         <h3 className="mb-3 text-lg font-semibold text-[#2C2C2A]">Situasi Nyata: Password Wifi</h3>
         <p className="mb-4 text-justify leading-relaxed text-[#2C2C2A]">
           Abdi dan Gian ingin menggunakan wifi sekolah untuk mengerjakan tugas. Admin sekolah hanya
-          memberitahu kalau password wifi sekolah berasal dari kata <b>"ADA"</b> yang hurufnya
+          memberitahu kalau password wifi sekolah berasal dari kata <b>&quot;ADA&quot;</b> yang hurufnya
           di bolak-balik dan belakangnya ditambahi pagar (#). Mereka berdua ingin tahu berapa
           banyak percobaan memasukkan password sehingga mereka dapat menggunakan wifi tersebut.
         </p>
@@ -2119,10 +2119,10 @@ function EksplorasiKontekstual2({ onComplete, readOnly = false, savedData }: { o
 
         <div className="rounded-lg bg-[#DBFFD5]/30 px-4 py-3 mb-4">
           <p className="text-sm leading-relaxed text-[#2C2C2A]">
-            Abdi berkata: <i>"Gampang itu, hurufnya kan ada 3 berarti <b>3! = 6 kali percobaan</b>."</i>
+            Abdi berkata: <i>&quot;Gampang itu, hurufnya kan ada 3 berarti <b>3! = 6 kali percobaan</b>.&quot;</i>
           </p>
           <p className="text-sm leading-relaxed text-[#2C2C2A] mt-1">
-            Gian menyela: <i>"Tunggu dulu, ada dua huruf A yang sama lho. <b>Apakah susunan A₁A₂D dan A₂A₁D benar-benar berbeda?</b>"</i>
+            Gian menyela: <i>&quot;Tunggu dulu, ada dua huruf A yang sama lho. <b>Apakah susunan A₁A₂D dan A₂A₁D benar-benar berbeda?</b>&quot;</i>
           </p>
         </div>
 
@@ -2440,7 +2440,7 @@ function AktivitasDeepLearning2({ onComplete, readOnly = false, savedData }: { o
         {/* Aktivitas 1: Amati */}
         <div className="space-y-4">
           <h4 className="text-base font-semibold text-[#346739]">
-            Aktivitas 1: Amati: Dari kata "ADA", berapa susunan kata yang bisa dibentuk? (dua huruf A identik)
+            Aktivitas 1: Amati: Dari kata &quot;ADA&quot;, berapa susunan kata yang bisa dibentuk? (dua huruf A identik)
           </h4>
 
           {/* Tabel ADA */}
@@ -2471,14 +2471,14 @@ function AktivitasDeepLearning2({ onComplete, readOnly = false, savedData }: { o
                     { label: "A₂DA₁", tanpa: null, ket: "Sama dengan baris 3", ro: false, val: adaR4Tanpa, set: setAdaR4Tanpa },
                     { label: "DA₁A₂", tanpa: "DAA", ket: "-", ro: true },
                     { label: "DA₂A₁", tanpa: null, ket: "Sama dengan baris 5", ro: false, val: adaR6Tanpa, set: setAdaR6Tanpa },
-                  ].map((row: any, i: number) => (
+                  ].map((row, i) => (
                     <tr key={i} className={i % 2 === 0 ? "bg-white" : "bg-[#DBFFD5]/30"}>
                       <td className="px-4 py-3 text-center font-mono text-[#663362]">{row.label}</td>
                       <td className="px-4 py-3 text-center">
-                        {row.ro ? (
+                        {row.ro || !row.set ? (
                           <span className="font-semibold text-[#2C2C2A]">{row.tanpa}</span>
                         ) : (
-                          <InputBlank value={row.val} onChange={row.set} disabled={a1TableAllCorrect} />
+                          <InputBlank value={row.val ?? ""} onChange={row.set} disabled={a1TableAllCorrect} />
                         )}
                       </td>
                       <td className="px-4 py-3 text-center text-sm text-[#6B6B66]">{row.ket}</td>
@@ -2851,10 +2851,10 @@ function EksplorasiKontekstual3({ onComplete, readOnly = false, savedData }: { o
           duduk <b>melingkari meja bundar</b>. Sekretaris mencatat semua kemungkinan tempat duduk.
         </p>
         <p className="mb-4 text-sm leading-relaxed text-[#2C2C2A]">
-          Ia mulai dengan cara biasa: <i>"4 orang berjajar = 4! = 24 cara."</i>
+          Ia mulai dengan cara biasa: <i>&quot;4 orang berjajar = 4! = 24 cara.&quot;</i>
         </p>
         <p className="mb-4 text-sm leading-relaxed text-[#2C2C2A]">
-          Tapi ketua OSIS mengoreksi: <i>"Kita duduk melingkar, bukan berjajar. Coba perhatikan ini..."</i>
+          Tapi ketua OSIS mengoreksi: <i>&quot;Kita duduk melingkar, bukan berjajar. Coba perhatikan ini...&quot;</i>
         </p>
 
         {/* Interactive circular permutation simulation */}
@@ -3409,7 +3409,7 @@ function PenjelasanKonsep3({ onNext }: { onNext?: () => void }) {
         <div className="rounded-lg bg-[#DBFFD5]/50 px-4 py-3">
           <h4 className="mb-2 text-base font-semibold text-[#346739]">💡 Cara mudah memahaminya:</h4>
           <p className="text-sm leading-relaxed text-[#2C2C2A]">
-            "Kunci" satu orang di satu posisi sebagai titik referensi. Susun sisa (n−1) orang di
+            &quot;Kunci&quot; satu orang di satu posisi sebagai titik referensi. Susun sisa (n−1) orang di
             posisi yang lain → (n−1)! cara.
           </p>
         </div>
@@ -3918,8 +3918,8 @@ function Contoh1({ onSoalDone, readOnly = false, savedAnswers }: { onSoalDone?: 
         steps={[
           <>Ini <b>permutasi</b> karena jabatan berbeda → urutan penting.</>,
           <>Dari soal: <b>n = 6</b> dan <b>r = 3</b>.</>,
-          <RichText>{"Terapkan rumus: $P(6,3) = \\dfrac{6!}{(6-3)!} = \\dfrac{6!}{3!}$"}</RichText>,
-          <span>
+          <RichText key={2}>{"Terapkan rumus: $P(6,3) = \\dfrac{6!}{(6-3)!} = \\dfrac{6!}{3!}$"}</RichText>,
+          <span key={3}>
             Hitung: <RichText>{"$\\dfrac{6!}{3!} = \\dfrac{6 \\times 5 \\times 4 \\times \\cancel{3!}}{\\cancel{3!}} =$"}</RichText>{" "}
             <BlankInput value={blanks["a"] ?? ""} onChange={setBlank("a")} expectedAnswer="6" saveMeta={{ questionKey: "contoh_1_a", difficultyLevel: "mudah", orderIndex: 0 }} onCorrect={() => markCorrect("a")} readOnly={readOnly} savedAnswer={savedAnswers?.["contoh_1_a"]} />
             {" × "}
@@ -4098,7 +4098,7 @@ function Contoh2({ onSoalDone, readOnly = false, savedAnswers }: { onSoalDone?: 
             <b>Identifikasi situasi:</b> Apakah ada &ldquo;kursi nomor 1&rdquo; di meja bundar? → <b>Tidak</b>,
             tidak ada titik referensi yang membedakan posisi → susunan melingkar → gunakan <b>permutasi siklis</b>.
           </>,
-          <span>
+          <span key={1}>
             Terapkan rumus: <RichText>{"$P_{\\text{siklis}}(6) = (6-1)! =$"}</RichText>{" "}
             <BlankInput value={blanks["f"] ?? ""} onChange={setBlank("f")} expectedAnswer="5" saveMeta={{ questionKey: "contoh_2_a", difficultyLevel: "mudah", orderIndex: 1 }} onCorrect={() => markCorrect("f")} readOnly={readOnly} savedAnswer={savedAnswers?.["contoh_2_a"]} />
             <RichText>{"$! =$"}</RichText>{" "}
@@ -4181,7 +4181,7 @@ function Contoh3({ onSoalDone, readOnly = false, savedAnswers }: { onSoalDone?: 
           <>
             <b>Identifikasi syarat:</b> Ada syarat khusus untuk Rafi → soal harus <b>dipilah menjadi kasus</b>.
           </>,
-          <div>
+          <div key={1}>
             <b>Pilah kasus:</b>
             <p className="mt-1">
               <b>Kasus 1 (Rafi menjadi Ketua):</b> posisi Ketua hanya untuk Rafi (1 cara). Posisi Wakil,
@@ -4313,7 +4313,7 @@ function Contoh4({ onSoalDone, readOnly = false, savedAnswer }: { onSoalDone?: (
             Hitung huruf pada kata &ldquo;MATEMATIKA&rdquo;: <b>M(2), A(3), T(2), E(1), I(1), K(1)</b> → total <b>10 huruf</b>.
           </>,
           <>Karena ada huruf yang sama, gunakan <b>permutasi dengan pengulangan</b>.</>,
-          <RichText>{"$P = \\dfrac{10!}{2! \\cdot 3! \\cdot 2! \\cdot 1! \\cdot 1! \\cdot 1!} = \\dfrac{3628800}{2 \\cdot 6 \\cdot 2} = \\dfrac{3628800}{24} = 151.200$"}</RichText>,
+          <RichText key={2}>{"$P = \\dfrac{10!}{2! \\cdot 3! \\cdot 2! \\cdot 1! \\cdot 1! \\cdot 1!} = \\dfrac{3628800}{2 \\cdot 6 \\cdot 2} = \\dfrac{3628800}{24} = 151.200$"}</RichText>,
         ]}
       />
  
@@ -4463,7 +4463,7 @@ function Contoh5({ onSoalDone, readOnly = false, savedAnswers }: { onSoalDone?: 
             <b>Gabungkan tiap pasang jadi satu blok:</b> suami dan istri harus berdampingan → ada 5 blok yang
             disusun melingkar.
           </>,
-          <span>
+          <span key={1}>
             Susunan melingkar 5 blok: <RichText>{"$P_{\\text{siklis}}(5) = (5-1)! =$"}</RichText>{" "}
             <BlankInput value={blanks["f"] ?? ""} onChange={setBlank("f")} expectedAnswer="4" saveMeta={{ questionKey: "contoh_5_a", difficultyLevel: "sedang", orderIndex: 4 }} onCorrect={() => markCorrect("f")} readOnly={readOnly} savedAnswer={savedAnswers?.["contoh_5_a"]} />
             <RichText>{"$! =$"}</RichText>{" "}
@@ -4472,7 +4472,7 @@ function Contoh5({ onSoalDone, readOnly = false, savedAnswers }: { onSoalDone?: 
           <>
             <b>Susunan dalam setiap blok:</b> suami dan istri bisa bertukar posisi → 2! = 2 cara per pasangan.
           </>,
-          <span>
+          <span key={3}>
             Kalikan: <RichText>{"Total $= 24 \\times 2^5 = 24 \\times$"}</RichText>{" "}
             <BlankInput value={blanks["dalamBlok"] ?? ""} onChange={setBlank("dalamBlok")} expectedAnswer="32" saveMeta={{ questionKey: "contoh_5_dalamBlok", difficultyLevel: "sedang", orderIndex: 4 }} onCorrect={() => markCorrect("dalamBlok")} readOnly={readOnly} savedAnswer={savedAnswers?.["contoh_5_dalamBlok"]} />
             <RichText>{"$ =$"}</RichText>{" "}
@@ -4560,7 +4560,7 @@ function Contoh6({ onSoalDone, readOnly = false, savedAnswers }: { onSoalDone?: 
             <b>Identifikasi situasi:</b> total 5 digit dengan angka berulang: 1 muncul 2 kali, 2 muncul 2 kali.
             Syarat &gt; 20.000 berarti digit pertama ≥ 2 → pilah kasus berdasarkan digit pertama.
           </>,
-          <div>
+          <div key={1}>
             <b>Tentukan digit pertama yang memenuhi:</b> bisa <b>2</b> atau <b>3</b>.
             <p className="mt-1">
               <b>Kasus 1 (digit pertama = 2):</b> sisa angka {'{1, 1, 2, 3}'} → P = 4!/2! = 24/2 ={" "}
@@ -4719,11 +4719,11 @@ function Contoh7({ onSoalDone, readOnly = false, savedAnswers }: { onSoalDone?: 
             <b>Pilih strategi:</b> menghitung langsung &ldquo;Ari dan Budi tidak berdekatan&rdquo; lebih rumit →
             gunakan <b>strategi komplemen</b>: Ari-Budi tidak berdekatan = total semua susunan − susunan Ari-Budi berdekatan.
           </>,
-          <span>
+          <span key={1}>
             Total semua susunan: <RichText>{"$P_{\\text{siklis}}(8) = (8-1)! = 7! =$"}</RichText>{" "}
             <BlankInput value={blanks["totalSemua"] ?? ""} onChange={setBlank("totalSemua")} expectedAnswer="5040" saveMeta={{ questionKey: "contoh_7_totalSemua", difficultyLevel: "hots", orderIndex: 6 }} onCorrect={() => markCorrect("totalSemua")} readOnly={readOnly} savedAnswer={savedAnswers?.["contoh_7_totalSemua"]} />
           </span>,
-          <span>
+          <span key={2}>
             <b>Hitung Ari dan Budi berdekatan:</b> gabungkan keduanya sebagai satu blok → ada 7 objek yang disusun
             melingkar: <RichText>{"$P_{\\text{siklis}}(7) = (7-1)! = 6! =$"}</RichText>{" "}
             <BlankInput value={blanks["siklis7"] ?? ""} onChange={setBlank("siklis7")} expectedAnswer="720" saveMeta={{ questionKey: "contoh_7_a", difficultyLevel: "hots", orderIndex: 6 }} onCorrect={() => markCorrect("siklis7")} readOnly={readOnly} savedAnswer={savedAnswers?.["contoh_7_a"]} />
@@ -4811,7 +4811,7 @@ function MengapaCorner({ onNext, refleksiCompleted = false }: { onNext?: () => v
       <div className="rounded-xl bg-white p-5">
         <h3 className="mb-3 text-lg font-bold text-[#346739]">💡 Mengapa urutan penting dalam permutasi?</h3>
         <p className="mb-4 leading-relaxed text-[#2C2C2A]">
-          Pikirkan password "1234" vs "4321": meski menggunakan angka yang sama, kedua password
+          Pikirkan password &quot;1234&quot; vs &quot;4321&quot;: meski menggunakan angka yang sama, kedua password
           ini berbeda dan tidak saling membuka kunci. Dalam permutasi, <b>konteks menentukan apakah
           urutan bermakna</b>. Jabatan Ketua dan Sekretaris berbeda meski orangnya sama. Itulah
           permutasi dalam kehidupan nyata.
@@ -4820,7 +4820,7 @@ function MengapaCorner({ onNext, refleksiCompleted = false }: { onNext?: () => v
         <div className="rounded-lg border-2 border-[#C2494933] bg-[#C2494908] p-4">
           <p className="text-sm font-semibold text-[#C24949] mb-1">Tes cepat:</p>
           <p className="text-sm leading-relaxed text-[#2C2C2A]">
-            Tanya dirimu sendiri, <i>"Apakah urutan A-B dan B-A menghasilkan hasil yang berbeda?"</i>
+            Tanya dirimu sendiri, <i>&quot;Apakah urutan A-B dan B-A menghasilkan hasil yang berbeda?&quot;</i>
             Jika YA → Permutasi. Jika TIDAK → bukan Permutasi.
           </p>
         </div>

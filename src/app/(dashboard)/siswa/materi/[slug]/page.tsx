@@ -9,6 +9,7 @@ import AsesmenDiagnostik from "@/components/materi/sections/kaidah-pencacahan/As
 import ApersepsiSection from "@/components/materi/sections/kaidah-pencacahan/ApersepsiPemantik";
 import KaidahPenjumlahan from "@/components/materi/sections/kaidah-pencacahan/KaidahPenjumlahan";
 import KaidahPerkalian from "@/components/materi/sections/kaidah-pencacahan/KaidahPerkalian";
+import type { SectionStatusResponse } from "@/types";
 
 interface MateriItem {
   title: string;
@@ -51,21 +52,6 @@ interface DiagnosticStatusResponse {
   lastTotalQuestions: number | null;
 }
 
-/** Status respons dari /api/apersepsi-pemantik/status (REFACTORED) */
-interface ApersepsiStatusResponse {
-  sections: Record<string, "locked" | "unlocked" | "completed">;
-}
-
-/** Status respons dari /api/kaidah-penjumlahan/status (REFACTORED) */
-interface PenjumlahanStatusResponse {
-  sections: Record<string, "locked" | "unlocked" | "completed">;
-}
-
-/** Status respons dari /api/kaidah-perkalian/status */
-interface PerkalianStatusResponse {
-  sections: Record<string, "locked" | "unlocked" | "completed">;
-}
-
 export default function MateriDetailPage({
   params,
 }: {
@@ -100,14 +86,11 @@ export default function MateriDetailPage({
 
         if (cancelled) return;
 
-        // Fetch semua status secara paralel (diagnostic + student_section_status)
-        const [diagRes, apersepsiRes, penjumlahanRes, perkalianRes] =
-          await Promise.allSettled([
-            fetch("/api/asesmen-diagnostik/status"),
-            fetch("/api/apersepsi-pemantik/status"),
-            fetch("/api/kaidah-penjumlahan/status"),
-            fetch("/api/kaidah-perkalian/status"),
-          ]);
+        // Fetch status secara paralel: diagnostik + student_section_status (satu request untuk dua konsep)
+        const [diagRes, sectionsRes] = await Promise.allSettled([
+          fetch("/api/asesmen-diagnostik/status"),
+          fetch("/api/student-section-status?concept_id=kaidah_penjumlahan&concept_id=kaidah_perkalian"),
+        ]);
 
         if (cancelled) return;
 
@@ -122,48 +105,36 @@ export default function MateriDetailPage({
           }
         }
 
-        // ── Apersepsi & Pemantik (REFACTORED: sections map, not completedSteps+savedData) ─
-        if (
-          apersepsiRes.status === "fulfilled" &&
-          apersepsiRes.value.ok
-        ) {
-          const data: ApersepsiStatusResponse = await apersepsiRes.value.json();
+        if (sectionsRes.status === "fulfilled" && sectionsRes.value.ok) {
+          const { sections }: SectionStatusResponse = await sectionsRes.value.json();
+          const penjumlahan = sections.kaidah_penjumlahan ?? {};
+          const perkalian = sections.kaidah_perkalian ?? {};
 
-          // Convert section-name-based status to step-index-based for compatibility
+          // ── Apersepsi & Pemantik (section awal kaidah_penjumlahan) ─
           // Step index mapping (ApersepsiPemantik component uses 0-7):
           //   0-2 = apersepsi (kendaraan, outfit, pengurus)
           //   3-5 = pemantik (password_kapasitas, tim_sama_beda, rute_kurir)
           //   6-7 = refleksi_sebelum_mulai (refleksi_sebelum_mulai_1, refleksi_sebelum_mulai_2)
-          const cs: Record<number, boolean> = {};
-          if (data.sections["apersepsi"] === "completed") {
-            cs[0] = true; cs[1] = true; cs[2] = true;
+          const steps: Record<number, boolean> = {};
+          if (penjumlahan["apersepsi"] === "completed") {
+            steps[0] = true; steps[1] = true; steps[2] = true;
           }
-          if (data.sections["pemantik"] === "completed") {
-            cs[3] = true; cs[4] = true; cs[5] = true;
+          if (penjumlahan["pemantik"] === "completed") {
+            steps[3] = true; steps[4] = true; steps[5] = true;
           }
-          if (data.sections["refleksi_sebelum_mulai"] === "completed") {
-            cs[6] = true; cs[7] = true;
+          if (penjumlahan["refleksi_sebelum_mulai"] === "completed") {
+            steps[6] = true; steps[7] = true;
+          }
+          setApersepsiCompletedSteps(steps);
+          if (
+            penjumlahan["apersepsi"] === "completed" &&
+            penjumlahan["pemantik"] === "completed" &&
+            penjumlahan["refleksi_sebelum_mulai"] === "completed"
+          ) {
+            setPassApersepsi(true);
           }
 
-          setApersepsiCompletedSteps(cs);
-
-          // Jika semua 3 section selesai → semua 8 step complete
-          const allDone =
-            data.sections["apersepsi"] === "completed" &&
-            data.sections["pemantik"] === "completed" &&
-            data.sections["refleksi_sebelum_mulai"] === "completed";
-          if (allDone) setPassApersepsi(true);
-        }
-
-        // ── Kaidah Penjumlahan (REFACTORED: sections map, not completedSections+savedData) ─
-        if (
-          penjumlahanRes.status === "fulfilled" &&
-          penjumlahanRes.value.ok
-        ) {
-          const data: PenjumlahanStatusResponse = await penjumlahanRes.value.json();
-          console.log("[materi-page] kaidah-penjumlahan sections:", JSON.stringify(data.sections));
-
-          // Convert section-name-based status to index-based for compatibility
+          // ── Kaidah Penjumlahan ─
           // Section index mapping (KaidahPenjumlahan component uses 0-5):
           //   0 = eksplorasi_kontekstual
           //   1 = aktivitas_deep_learning
@@ -171,28 +142,16 @@ export default function MateriDetailPage({
           //   3 = contoh_soal
           //   4 = mengapa_corner (read-only, NOT tracked in DB — inferred)
           //   5 = refleksi_mini
-          const cs: Record<number, boolean> = {};
-          if (data.sections["eksplorasi_kontekstual"] === "completed") cs[0] = true;
-          if (data.sections["aktivitas_deep_learning"] === "completed") cs[1] = true;
-          if (data.sections["penjelasan_konsep"] === "completed") cs[2] = true;
-          if (data.sections["contoh_soal"] === "completed") cs[3] = true;
-          if (data.sections["refleksi_mini"] === "completed") cs[5] = true;
+          const penjumlahanCs: Record<number, boolean> = {};
+          if (penjumlahan["eksplorasi_kontekstual"] === "completed") penjumlahanCs[0] = true;
+          if (penjumlahan["aktivitas_deep_learning"] === "completed") penjumlahanCs[1] = true;
+          if (penjumlahan["penjelasan_konsep"] === "completed") penjumlahanCs[2] = true;
+          if (penjumlahan["contoh_soal"] === "completed") penjumlahanCs[3] = true;
+          if (penjumlahan["refleksi_mini"] === "completed") penjumlahanCs[5] = true;
+          setPenjumlahanCompletedSections(penjumlahanCs);
+          if (penjumlahan["refleksi_mini"] === "completed") setPassKaidahPenjumlahan(true);
 
-          setPenjumlahanCompletedSections(cs);
-          if (data.sections["refleksi_mini"] === "completed") setPassKaidahPenjumlahan(true);
-        } else {
-          console.warn("[materi-page] kaidah-penjumlahan status fetch failed:", penjumlahanRes);
-        }
-
-        // ── Kaidah Perkalian ─
-        if (
-          perkalianRes.status === "fulfilled" &&
-          perkalianRes.value.ok
-        ) {
-          const data: PerkalianStatusResponse = await perkalianRes.value.json();
-          console.log("[materi-page] kaidah-perkalian sections:", JSON.stringify(data.sections));
-
-          // Convert section-name-based status to index-based for compatibility
+          // ── Kaidah Perkalian ─
           // Section index mapping (KaidahPerkalian component uses 0-7):
           //   0 = eksplorasi_kontekstual
           //   1 = aktivitas_deep_learning
@@ -202,17 +161,16 @@ export default function MateriDetailPage({
           //   5 = aktivitas_siswa (NOT tracked in student_section_status — inferred)
           //   6 = panduan_cepat (NOT tracked in student_section_status — inferred)
           //   7 = refleksi_mini
-          const cs: Record<number, boolean> = {};
-          if (data.sections["eksplorasi_kontekstual"] === "completed") cs[0] = true;
-          if (data.sections["aktivitas_deep_learning"] === "completed") cs[1] = true;
-          if (data.sections["penjelasan_konsep"] === "completed") cs[2] = true;
-          if (data.sections["contoh_soal"] === "completed") cs[3] = true;
-          if (data.sections["refleksi_mini"] === "completed") cs[7] = true;
-
-          setPerkalianCompletedSections(cs);
-          if (data.sections["refleksi_mini"] === "completed") setPassKaidahPerkalian(true);
+          const perkalianCs: Record<number, boolean> = {};
+          if (perkalian["eksplorasi_kontekstual"] === "completed") perkalianCs[0] = true;
+          if (perkalian["aktivitas_deep_learning"] === "completed") perkalianCs[1] = true;
+          if (perkalian["penjelasan_konsep"] === "completed") perkalianCs[2] = true;
+          if (perkalian["contoh_soal"] === "completed") perkalianCs[3] = true;
+          if (perkalian["refleksi_mini"] === "completed") perkalianCs[7] = true;
+          setPerkalianCompletedSections(perkalianCs);
+          if (perkalian["refleksi_mini"] === "completed") setPassKaidahPerkalian(true);
         } else {
-          console.warn("[materi-page] kaidah-perkalian status fetch failed:", perkalianRes);
+          console.warn("[materi-page] section status fetch failed:", sectionsRes);
         }
       } catch (err) {
         console.error("[materi-page] checkAllStatus error:", err);
