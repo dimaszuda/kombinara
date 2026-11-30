@@ -7,29 +7,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   ScatterChart, Scatter, PieChart, Pie, Cell, Legend
 } from "recharts";
-import { useGuruDashboard, type KelasOption, type GenderBreakdown, type ScoreDistributionItem, type DurationScatterItem, type AttemptDistributionItem, type DiagnosticDetailItem } from "@/hooks/useGuruDashboard";
+import { useGuruDashboard, type KelasOption, type GenderBreakdown, type DiagnosticDetailItem } from "@/hooks/useGuruDashboard";
 import SortableTable, { type Column } from "@/components/dashboard/SortableTable";
-
-type SectionKey = "apersepsi" | "eksplorasi" | "deepLearning" | "contohSoal" | "refleksi" | "aktivitas";
-
-interface Student {
-  id: number;
-  nama: string;
-  kelas: string;
-  materi: string;
-  tanggalJoin: string;
-  diagNilai: number;
-  diagPassed: boolean;
-  diagDurasi: number;
-  diagAttempt: number;
-  formNilai: number;
-  formPassed: boolean;
-  formDurasi: number;
-  formAttempt: number;
-  sections: Record<SectionKey, boolean>;
-  progressPct: number;
-  integrityEvents: number;
-}
 
 interface Filters {
   kelas: string;   // "all" atau classId sebagai string (dari kelasOptions)
@@ -44,18 +23,6 @@ interface ModalState {
   type: ModalType;
   /** concept_id untuk fetch jawaban formatif */
   conceptId?: string;
-}
-
-interface DiagSoal {
-  soal: string;
-  jawaban: string;
-}
-
-interface FormSoal {
-  soal: string;
-  jawabanAkhir: string;
-  cara: string;
-  feedback: string;
 }
 
 const COLORS = {
@@ -239,26 +206,6 @@ const INTEGRITY_COLS: Column<Record<string, unknown>>[] = [
       </span>
     ),
   },
-];
-
-/**
- * Data dummy (siswa fiktif) DIHAPUS — dashboard hanya boleh menampilkan data asli.
- * Sebelumnya grafik & ekspor Excel jatuh ke siswa palsu saat data asli kosong,
- * yang menyesatkan (terutama untuk guru baru yang kelasnya masih kosong).
- * Cabang "fallback" di bawah kini menerima daftar kosong → tampil 0 / kosong.
- * TODO(refactor): hapus cabang fallback & tipe `Student` sekalian.
- */
-const NO_DUMMY_STUDENTS: Student[] = [];
-
-const DIAG_SOAL: DiagSoal[] = [
-  { soal: "Sebuah organisasi punya 5 kandidat ketua dan 4 kandidat wakil ketua. Berapa banyak pasangan ketua dan wakil yang mungkin terbentuk?", jawaban: "20, menggunakan kaidah perkalian 5 x 4" },
-  { soal: "Ada berapa cara menyusun 3 huruf berbeda dari kata MATEMATIKA tanpa pengulangan?", jawaban: "Siswa menjawab 720, seharusnya menghitung huruf unik dulu" },
-  { soal: "Dari 8 pemain, dipilih 3 untuk starting line up tanpa memperhatikan posisi. Ada berapa kemungkinan?", jawaban: "56, menggunakan kombinasi C(8,3)" },
-];
-
-const FORM_SOAL: FormSoal[] = [
-  { soal: "Berapa banyak kata sandi 4 digit angka berbeda yang bisa dibentuk dari angka 0-9?", jawabanAkhir: "5040", cara: "Menggunakan permutasi P(10,4) = 10x9x8x7", feedback: "Jawaban benar. Identifikasi kondisi soal sudah tepat, penerapan rumus permutasi konsisten dengan syarat tanpa pengulangan." },
-  { soal: "Sebuah tim voli terdiri dari 6 pemain dipilih dari 10 pemain yang tersedia. Ada berapa kemungkinan susunan tim?", jawabanAkhir: "252", cara: "C(10,6) = 10! / (6! x 4!)", feedback: "Jawaban benar. Namun penjelasan kenapa memilih kombinasi bukan permutasi belum ditulis eksplisit." },
 ];
 
 function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
@@ -962,10 +909,6 @@ export default function KombinaraDashboard() {
   // ── Progress data dari API ─────────────────────────────────
   const progressData = dashData?.studentProgress ?? [];
 
-  // ── Sumber "fallback" lama — kini selalu kosong (lihat NO_DUMMY_STUDENTS) ──
-  const filtered = NO_DUMMY_STUDENTS;
-  const filteredAsesmen = NO_DUMMY_STUDENTS;
-
   // ── Data real dari API untuk distribusi (donut chart) ──────
   const realDistribusi = useMemo(() => {
     if (!dashData) return [];
@@ -981,19 +924,13 @@ export default function KombinaraDashboard() {
     const scoreMap: Record<number, number> = {};
     ALL_SCORES.forEach((s) => { scoreMap[s] = 0; });
 
-    const scoreData = dashData?.diagnostic?.scoreDistribution;
-    if (scoreData && scoreData.length > 0) {
-      scoreData.forEach((item) => {
-        if (item.totalScore in scoreMap) {
-          scoreMap[item.totalScore] += item.jumlahSiswa;
-        }
-      });
-    } else {
-      // Fallback ke dummy data
-      filtered.forEach((s) => { scoreMap[s.diagNilai] = (scoreMap[s.diagNilai] || 0) + 1; });
-    }
+    dashData?.diagnostic?.scoreDistribution?.forEach((item) => {
+      if (item.totalScore in scoreMap) {
+        scoreMap[item.totalScore] += item.jumlahSiswa;
+      }
+    });
     return ALL_SCORES.map((score) => ({ score: String(score), total: scoreMap[score] }));
-  }, [filtered, dashData]);
+  }, [dashData]);
 
   const diagStats = useMemo(() => {
     // Expand bar data into individual scores
@@ -1026,25 +963,13 @@ export default function KombinaraDashboard() {
     const scoreMap: Record<string, number> = {};
     SCORE_RANGES.forEach((r) => { scoreMap[r] = 0; });
 
-    const realData = dashData?.formatif?.scoreDistribution;
-    if (realData && realData.length > 0) {
-      realData.forEach((item) => {
-        if (item.scoreRange in scoreMap) {
-          scoreMap[item.scoreRange] += item.jumlah;
-        }
-      });
-    } else {
-      // Fallback ke dummy data (filtered by materiAsesmen)
-      filteredAsesmen.forEach((s) => {
-        // Map nilai individu ke range
-        const score = s.formNilai;
-        const rangeIdx = Math.min(Math.floor(score / 10), 9);
-        const rangeKey = SCORE_RANGES[rangeIdx];
-        scoreMap[rangeKey] = (scoreMap[rangeKey] || 0) + 1;
-      });
-    }
+    dashData?.formatif?.scoreDistribution?.forEach((item) => {
+      if (item.scoreRange in scoreMap) {
+        scoreMap[item.scoreRange] += item.jumlah;
+      }
+    });
     return SCORE_RANGES.map((score) => ({ score, total: scoreMap[score] }));
-  }, [filteredAsesmen, dashData]);
+  }, [dashData]);
 
   const formStats = useMemo(() => {
     // Gunakan stats dari database jika tersedia
@@ -1058,7 +983,7 @@ export default function KombinaraDashboard() {
       };
     }
 
-    // Fallback: hitung dari formBar (data dummy)
+    // Stats DB belum ada: perkirakan dari formBar (titik tengah tiap range)
     const RANGE_MIDPOINTS: Record<string, number> = {
       "0-10": 5, "10-20": 15, "20-30": 25, "30-40": 35, "40-50": 45,
       "50-60": 55, "60-70": 65, "70-80": 75, "80-90": 85, "90-100": 95,
@@ -1084,108 +1009,43 @@ export default function KombinaraDashboard() {
     return { mean, median, std, n };
   }, [formBar, dashData]);
 
-  const diagAttemptDist = useMemo(() => {
-    const realData = dashData?.diagnostic?.attemptDistribution;
-    if (realData && realData.length > 0) {
-      return realData
+  const diagAttemptDist = useMemo(
+    () =>
+      (dashData?.diagnostic?.attemptDistribution ?? [])
         .map((item) => ({ attempt: `Percobaan ${item.attemptNumber}`, total: item.total }))
-        .sort((a, b) => a.attempt.localeCompare(b.attempt));
-    }
-    // Fallback ke dummy data
-    const map: Record<number, number> = {};
-    filtered.forEach((s) => { map[s.diagAttempt] = (map[s.diagAttempt] || 0) + 1; });
-    return Object.entries(map).map(([attempt, total]) => ({ attempt: `Percobaan ${attempt}`, total })).sort((a, b) => a.attempt.localeCompare(b.attempt));
-  }, [filtered, dashData]);
+        .sort((a, b) => a.attempt.localeCompare(b.attempt)),
+    [dashData]
+  );
 
-  const formAttemptDist = useMemo(() => {
-    const realData = dashData?.formatif?.attemptDistribution;
-    if (realData && realData.length > 0) {
-      return realData;
-    }
-    // Fallback ke dummy data (filtered by materiAsesmen)
-    const map: Record<number, number> = {};
-    filteredAsesmen.forEach((s) => { map[s.formAttempt] = (map[s.formAttempt] || 0) + 1; });
-    return Object.entries(map)
-      .map(([attempt, total]) => ({ attempt: `${attempt}x`, total }))
-      .sort((a, b) => a.attempt.localeCompare(b.attempt, undefined, { numeric: true }));
-  }, [filteredAsesmen, dashData]);
+  const formAttemptDist = useMemo(() => dashData?.formatif?.attemptDistribution ?? [], [dashData]);
 
-  const scatterDiag = useMemo(() => {
-    const realData = dashData?.diagnostic?.durationScatter;
-    if (realData && realData.length > 0) {
-      return realData.slice(0, 80).map((item) => ({
+  const scatterDiag = useMemo(
+    () =>
+      (dashData?.diagnostic?.durationScatter ?? []).slice(0, 80).map((item) => ({
         x: item.durasiMenit,
         y: item.nilai,
         passed: item.passed,
-      }));
-    }
-    // Fallback ke dummy data
-    return filtered.slice(0, 80).map((s) => ({ x: s.diagDurasi, y: s.diagNilai, passed: s.diagPassed }));
-  }, [filtered, dashData]);
-  const scatterForm = useMemo(() => {
-    const realData = dashData?.formatif?.durationScatter;
-    if (realData && realData.length > 0) {
-      return realData.slice(0, 80).map((item) => ({
+      })),
+    [dashData]
+  );
+  const scatterForm = useMemo(
+    () =>
+      (dashData?.formatif?.durationScatter ?? []).slice(0, 80).map((item) => ({
         x: item.durasiMenit,
         y: item.nilai,
-      }));
-    }
-    // Fallback ke dummy data (filtered by materiAsesmen)
-    return filteredAsesmen.slice(0, 80).map((s) => ({ x: s.formDurasi, y: s.formNilai }));
-  }, [filteredAsesmen, dashData]);
+      })),
+    [dashData]
+  );
   const diagScatterDomain = useMemo(() => getDurationScatterDomain(scatterDiag), [scatterDiag]);
   const formScatterDomain = useMemo(() => getDurationScatterDomain(scatterForm), [scatterForm]);
 
-  // Total siswa: prioritas data real, fallback ke dummy
-  const totalSiswa = dashData?.totalSiswa ?? filtered.length;
+  const integrityLog = useMemo(() => dashData?.integrity ?? [], [dashData]);
 
-  const integrityLog = useMemo(() => {
-    const real = dashData?.integrity;
-    if (real && real.length > 0) return real;
-    // Fallback ke dummy data (filtered by materiAsesmen)
-    return filteredAsesmen
-      .filter((s) => s.integrityEvents > 0 && s.materi !== "Pendahuluan")
-      .slice(0, 12)
-      .map((s) => ({
-        nama: s.nama,
-        kelas: s.kelas,
-        materi: s.materi,
-        jenisKejadian: "Tab switch / keluar fullscreen",
-        jumlah: s.integrityEvents,
-      }));
-  }, [filteredAsesmen, dashData]);
-
-  const diagTableRows = useMemo(() => {
-    const real = dashData?.diagnostic?.detailPerSiswa;
-    if (real && real.length > 0) return real;
-    // Fallback ke dummy data
-    return filtered.slice(0, 10).map((s) => ({
-      studentId: s.id,
-      nama: s.nama,
-      kelas: s.kelas,
-      nilai: s.diagNilai,
-      attemptNumber: s.diagAttempt,
-      durasiMenit: s.diagDurasi,
-      status: s.diagPassed ? "Lulus" : "Belum Lulus",
-      submittedAt: s.tanggalJoin,
-    })) as DiagnosticDetailItem[];
-  }, [filtered, dashData]);
-  const formTableRows = useMemo(() => {
-    const real = dashData?.formatif?.detailPerSiswa;
-    if (real && real.length > 0) return real.filter((r) => r.conceptId != null);
-    // Fallback ke dummy data (filtered by materiAsesmen)
-    return filteredAsesmen.slice(0, 10).map((s) => ({
-      studentId: s.id,
-      nama: s.nama,
-      kelas: s.kelas,
-      conceptId: MATERI_SLUG_MAP[s.materi] ?? s.materi.toLowerCase(),
-      nilai: s.formNilai,
-      attemptNumber: s.formAttempt,
-      totalAttempts: s.formAttempt,
-      durasiMenit: s.formDurasi,
-      status: s.formPassed ? "Selesai" : "Belum Selesai",
-    }));
-  }, [filteredAsesmen, dashData]);
+  const diagTableRows = useMemo(() => dashData?.diagnostic?.detailPerSiswa ?? [], [dashData]);
+  const formTableRows = useMemo(
+    () => (dashData?.formatif?.detailPerSiswa ?? []).filter((r) => r.conceptId != null),
+    [dashData]
+  );
 
   // Column defs that need component state (setModal)
   const diagDetailCols = useMemo((): Column<Record<string, unknown>>[] => [
@@ -1299,16 +1159,9 @@ export default function KombinaraDashboard() {
       const pendahuluanDone = (v: string) => (v === "Completed" ? "Selesai" : "Belum");
       const materiDone = (v: string) => (v === "completed" ? "Selesai" : "Belum");
 
-      // Scatter export pakai data real + nama/kelas (fallback ke dummy seperti chart)
-      const diagDurasiRaw: { nama: string; kelas: string; durasiMenit: number; nilai: number; passed: boolean }[] =
-        dashData.diagnostic?.durationScatter && dashData.diagnostic.durationScatter.length > 0
-          ? dashData.diagnostic.durationScatter.map((d) => ({ nama: d.nama, kelas: d.kelas, durasiMenit: d.durasiMenit, nilai: d.nilai, passed: d.passed }))
-          : filtered.map((s) => ({ nama: s.nama, kelas: s.kelas, durasiMenit: s.diagDurasi, nilai: s.diagNilai, passed: s.diagPassed }));
-
-      const formDurasiRaw: { nama: string; kelas: string; durasiMenit: number; nilai: number }[] =
-        dashData.formatif?.durationScatter && dashData.formatif.durationScatter.length > 0
-          ? dashData.formatif.durationScatter
-          : filteredAsesmen.map((s) => ({ nama: s.nama, kelas: s.kelas, durasiMenit: s.formDurasi, nilai: s.formNilai }));
+      // Scatter export pakai data real + nama/kelas (chart hanya x/y)
+      const diagDurasiRaw = (dashData.diagnostic?.durationScatter ?? []).map((d) => ({ nama: d.nama, kelas: d.kelas, durasiMenit: d.durasiMenit, nilai: d.nilai, passed: d.passed }));
+      const formDurasiRaw = dashData.formatif?.durationScatter ?? [];
 
       await downloadDashboardExcel({
         filename: `dashboard-guru-${tanggal}.xlsx`,
@@ -1395,7 +1248,7 @@ export default function KombinaraDashboard() {
     } finally {
       setExporting(false);
     }
-  }, [dashData, exporting, filters, diagAttempt, formAttempt, filtered, filteredAsesmen, realDistribusi, progressData, diagBar, diagStats, formBar, formStats, diagAttemptDist, formAttemptDist, diagTableRows, formTableRows, integrityLog]);
+  }, [dashData, exporting, filters, diagAttempt, formAttempt, realDistribusi, progressData, diagBar, diagStats, formBar, formStats, diagAttemptDist, formAttemptDist, diagTableRows, formTableRows, integrityLog]);
 
   return (
     <div style={{ maxWidth: 1240, margin: "0 auto", paddingBottom: 60 }}>

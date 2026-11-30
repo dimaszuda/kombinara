@@ -1,6 +1,6 @@
 /**
- * Rate limit fixed-window per IP (Upstash Redis), untuk endpoint publik yang mengecek kode
- * (kode kelas / kode guru) agar tidak bisa di-brute force.
+ * Rate limit fixed-window (Upstash Redis): per IP untuk endpoint publik yang mengecek kode
+ * (kode kelas / kode guru) agar tidak bisa di-brute force; per user untuk route AI (biaya OpenAI).
  *
  * Fail-open: jika Redis error/tidak dikonfigurasi, request tetap diizinkan (dicatat di log),
  * supaya gangguan Upstash tidak menghentikan pendaftaran siswa.
@@ -15,16 +15,18 @@ function clientIp(req: Request): string {
 }
 
 /**
- * Hitung request ke `name` dari IP ini. Return respons 429 jika melewati `limit` dalam `windowSec`,
- * atau `null` jika boleh lanjut.
+ * Hitung request ke `name` dari `id` (default: IP klien). Return respons 429 jika melewati `limit`
+ * dalam `windowSec`, atau `null` jika boleh lanjut. Untuk route yang wajib login, kirim user id
+ * sebagai `id` — satu kelas di sekolah sering berbagi satu IP.
  */
 export async function rateLimit(
   req: Request,
   name: string,
   limit: number,
-  windowSec: number
+  windowSec: number,
+  id: string = clientIp(req)
 ): Promise<NextResponse | null> {
-  const key = `ratelimit:${name}:${clientIp(req)}`;
+  const key = `ratelimit:${name}:${id}`;
   try {
     // MULTI: INCR + EXPIRE NX atomik → kunci tidak pernah tertinggal tanpa TTL.
     const [count] = await redis.multi().incr(key).expire(key, windowSec, "NX").exec<[number, number]>();

@@ -17,11 +17,16 @@ export const runtime = "edge";
 import { EskplorasiPrompt, AnswerClassificationPrompt } from "@/lib/ai/client";
 import { EKSPLORASI_GROUND_TRUTH } from "@/lib/ai/ground-truths";
 import { requireUser } from "@/lib/auth/user";
+import { rateLimit } from "@/lib/redis/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const auth = await requireUser();
     if ("error" in auth) return auth.error;
+
+    // Kuota "ai" dibagi dengan /api/ai/deep-learning — batas biaya OpenAI per siswa.
+    const limited = await rateLimit(req, "ai", 30, 600, auth.user.id);
+    if (limited) return limited;
 
     const body = await req.json().catch(() => null);
 

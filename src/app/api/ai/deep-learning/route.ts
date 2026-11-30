@@ -14,6 +14,7 @@ export const runtime = "edge";
 import { AnswerClassificationPrompt } from "@/lib/ai/client";
 import { DEEP_LEARNING_GROUND_TRUTH } from "@/lib/ai/ground-truths";
 import { requireUser } from "@/lib/auth/user";
+import { rateLimit } from "@/lib/redis/rate-limit";
 
 /** Auto-detect concept_id from soal description text */
 function detectConcept(soal: string): string | null {
@@ -26,6 +27,10 @@ export async function POST(req: Request) {
   try {
     const auth = await requireUser();
     if ("error" in auth) return auth.error;
+
+    // Kuota "ai" dibagi dengan /api/ai/eksplorasi — batas biaya OpenAI per siswa.
+    const limited = await rateLimit(req, "ai", 30, 600, auth.user.id);
+    if (limited) return limited;
 
     const body = await req.json().catch(() => null);
 
