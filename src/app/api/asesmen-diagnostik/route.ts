@@ -82,14 +82,12 @@ export async function POST(req: Request) {
 // ══════════════════════════════════════════════════════════════
 
 async function persistAttempt(
-  _supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   studentId: number,
   attemptId: number | null,
   answers: StudentAnswers,
   result: GradingResult
 ): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = _supabase as any;
   let finalAttemptId = attemptId;
 
   const finalFields = {

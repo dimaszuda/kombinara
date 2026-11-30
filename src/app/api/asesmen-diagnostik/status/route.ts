@@ -23,6 +23,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireSiswa } from "@/lib/auth/siswa";
 import { COOLDOWN_MINUTES } from "@/lib/data/asesmen-diagnostik";
+import { parseGMT7Timestamp } from "@/lib/date";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -41,15 +42,13 @@ interface DiagnosticAttempt {
 // ─── GET ────────────────────────────────────────────────────────────────────
 
 export async function GET() {
-  const supabaseServer = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
 
   const auth = await requireSiswa();
   if ("error" in auth) return auth.error;
   const { studentId } = auth;
 
   // ── Cek apakah pernah lulus ──────────────────────────────────────────
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = supabaseServer as any;
   const { data: passedAttempt } = await supabase
     .from("diagnostic_attempts")
     .select("attempt_id, total_score, correct_count, submitted_at")
@@ -122,7 +121,7 @@ export async function GET() {
     const lastFailedAt = attempt.submitted_at;
     const cooldownEndsAt = lastFailedAt
       ? new Date(
-          new Date(lastFailedAt).getTime() + COOLDOWN_MINUTES * 60 * 1000
+          parseGMT7Timestamp(lastFailedAt).getTime() + COOLDOWN_MINUTES * 60 * 1000
         ).toISOString()
       : null;
 

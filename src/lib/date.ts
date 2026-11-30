@@ -11,6 +11,10 @@
  *
  * Dengan menambahkan offset +7 jam, timestamp yang tersimpan
  * akan sesuai dengan waktu WIB (GMT+7).
+ *
+ * KENYATAANNYA (dicek 2026-11-30, DB TimeZone = UTC): gmt7Now() dan toGMT7ISO() lewat Supabase client tersimpan
+ * jam WIB, sedangkan toGMT7SQL()::timestamptz dan DEFAULT now() tersimpan jam UTC. Lihat KNOWN-ISSUES §3.2
+ * sebelum membandingkan waktu lintas tabel.
  */
 
 const GMT7_OFFSET_MS = 7 * 60 * 60 * 1000; // 7 jam dalam milidetik
@@ -75,6 +79,15 @@ export function toGMT7SQL(): string {
   const minutes = String(gmt7Time.getUTCMinutes()).padStart(2, "0");
   const seconds = String(gmt7Time.getUTCSeconds()).padStart(2, "0");
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}+07:00`;
+}
+
+/**
+ * Baca nilai kolom `timestamp` (tanpa zona) yang berisi jam WIB, mis. `diagnostic_attempts.submitted_at` yang
+ * ditulis lewat toGMT7ISO() (Postgres membuang offset-nya). `new Date(value)` membacanya sebagai jam lokal server,
+ * jadi di server UTC (Vercel) meleset 7 jam. Nilai yang sudah punya zona (Z / ±hh:mm) dipakai apa adanya.
+ */
+export function parseGMT7Timestamp(value: string): Date {
+  return new Date(/(Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}+07:00`);
 }
 
 /**

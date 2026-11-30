@@ -163,10 +163,9 @@ export default function AsesmenKombinasiPage() {
         const res = await fetch("/api/asesmen-formatif/check-access?module_slug=kombinasi");
         if (cancelled) return;
         if (!res.ok) {
-          setAccessAllowed(true);
-          const allQuestions = SOAL_DATA.map((s) => s.question_number);
-          setRemainingQuestions(allQuestions);
-          setAnswers(allQuestions.map(() => ({ cara_hitung: "", jawaban_akhir: "" })));
+          // Cek akses gagal → tutup (LockedScreen: pesan + "Coba lagi"), jangan buka semua soal.
+          setAccessAllowed(false);
+          setMissingSections([]);
           return;
         }
         const data: AccessCheckResponse = await res.json();
@@ -185,10 +184,9 @@ export default function AsesmenKombinasiPage() {
         setAnswers(remaining.map(() => ({ cara_hitung: "", jawaban_akhir: "" })));
       } catch {
         if (!cancelled) {
-          setAccessAllowed(true);
-          const allQuestions = SOAL_DATA.map((s) => s.question_number);
-          setRemainingQuestions(allQuestions);
-          setAnswers(allQuestions.map(() => ({ cara_hitung: "", jawaban_akhir: "" })));
+          // Cek akses gagal → tutup (LockedScreen: pesan + "Coba lagi"), jangan buka semua soal.
+          setAccessAllowed(false);
+          setMissingSections([]);
         }
       }
     }
@@ -316,7 +314,7 @@ function LockedScreen({ missingSections, summary }: { missingSections: Array<{ c
           ))}
         </div>
       ) : (
-        <div style={{ backgroundColor: "#fff5f5", borderRadius: 12, border: "1.5px solid #fecaca", padding: "14px 18px", marginBottom: 24, textAlign: "center" }}><p style={{ fontSize: 13, color: "#b91c1c", margin: 0 }}>Tidak dapat memeriksa status materi saat ini. Silakan coba lagi beberapa saat.</p></div>
+        <div style={{ backgroundColor: "#fff5f5", borderRadius: 12, border: "1.5px solid #fecaca", padding: "14px 18px", marginBottom: 24, textAlign: "center" }}><p style={{ fontSize: 13, color: "#b91c1c", margin: 0 }}>Tidak dapat memeriksa status materi saat ini. Silakan coba lagi beberapa saat.</p><button type="button" onClick={() => window.location.reload()} style={{ marginTop: 10, minHeight: 44, padding: "0 20px", borderRadius: 999, border: "1.5px solid #b91c1c", backgroundColor: "#fff", color: "#b91c1c", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Coba lagi</button></div>
       )}
       <div style={{ textAlign: "center" }}>
         <Link href="/siswa/materi/kombinasi" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 32px", backgroundColor: "#346739", color: "#fff", borderRadius: 10, fontSize: 14, fontWeight: 700, textDecoration: "none" }}>

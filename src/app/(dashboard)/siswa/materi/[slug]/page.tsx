@@ -17,30 +17,14 @@ interface MateriItem {
   description: string;
 }
 
+// Hanya kaidah-pencacahan: faktorial/permutasi/kombinasi/penutup punya folder statis sendiri (menang atas [slug]).
+// Slug lain → layar "Materi tidak ditemukan" di bawah, tanpa seed/fetch status.
 const materiData: Record<string, MateriItem> = {
   "kaidah-pencacahan": {
     title: "Kaidah Pencacahan",
     icon: "/images/kaidah pencacahan.png",
     description:
       "Materi kaidah pencacahan membahas tentang cara menghitung banyaknya kemungkinan suatu kejadian tanpa harus menuliskan semua kemungkinan satu per satu.",
-  },
-  "faktorial": {
-    title: "Faktorial",
-    icon: "/images/faktorial.png",
-    description:
-      "Konsep perkalian bilangan berurutan menurun hingga 1, dasar penting untuk memahami permutasi dan kombinasi.",
-  },
-  "permutasi": {
-    title: "Permutasi",
-    icon: "/images/permutasi.png",
-    description:
-      "Materi permutasi membahas tentang cara menghitung banyaknya susunan objek ketika urutan diperhatikan.",
-  },
-  "kombinasi": {
-    title: "Kombinasi",
-    icon: "/images/kombinasi.png",
-    description:
-      "Materi kombinasi membahas tentang cara menghitung banyaknya pilihan objek ketika urutan tidak diperhatikan.",
   },
 };
 
@@ -74,12 +58,12 @@ export default function MateriDetailPage({
 
   // ── Cek semua status saat mount ──────────────────────────────────
   useEffect(() => {
+    if (!materi) return;
     let cancelled = false;
     async function checkAllStatus() {
       try {
         // ── Seeding: pastikan student_section_status rows exist ──
         // Idempotent -- safe to call every mount; no-op if already seeded.
-        // Only applicable for kaidah-pencacahan; other slugs silently skip.
         await fetch(`/api/materi/${params.slug}/seed`).catch(() => {
           // Seeding is best-effort; don't block the page if it fails.
         });

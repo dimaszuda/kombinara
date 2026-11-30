@@ -12,18 +12,16 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireSiswa } from "@/lib/auth/siswa";
-import { toGMT7ISO } from "@/lib/date";
+import { toGMT7ISO, parseGMT7Timestamp } from "@/lib/date";
 import { COOLDOWN_MINUTES } from "@/lib/data/asesmen-diagnostik";
 
 // ─── GET — ambil / buat attempt ──────────────────────────────────────────────
 
 export async function GET() {
-  const supabaseServer = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const authResult = await requireSiswa();
   if ("error" in authResult) return authResult.error;
   const { studentId } = authResult;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = supabaseServer as any;
 
   // Cari attempt yang sedang berjalan
   const { data: existing } = await supabase
@@ -52,7 +50,7 @@ export async function GET() {
     .maybeSingle();
 
   if (lastFailed) {
-    const submittedAt = new Date(
+    const submittedAt = parseGMT7Timestamp(
       (lastFailed as { submitted_at: string }).submitted_at
     );
     const cooldownEndsAt = new Date(
@@ -119,12 +117,10 @@ export async function GET() {
 // ─── PATCH — auto-save draft ──────────────────────────────────────────────────
 
 export async function PATCH(req: Request) {
-  const supabaseServer = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const authResult = await requireSiswa();
   if ("error" in authResult) return authResult.error;
   const { studentId } = authResult;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = supabaseServer as any;
 
   const body = await req.json().catch(() => null);
   if (

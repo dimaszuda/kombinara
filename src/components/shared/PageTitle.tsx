@@ -18,7 +18,6 @@ const PAGES: Record<string, string> = {
   "/siswa/activity": "Aktivitas Siswa",
   "/siswa/ulangan": "Latihan Pemahaman",
   "/siswa/download": "Download Modul",
-  "/siswa/leaderboard": "Leaderboard",
   "/siswa/profile": "Profil",
   "/guru": "Beranda Guru",
   "/guru/dashboard": "Learning Dashboard",

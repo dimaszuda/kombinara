@@ -116,6 +116,7 @@ model Student {
   asesmenDiriSubmission       AsesmenDiriSubmission?
   refleksiMendalamSubmissions RefleksiMendalamSubmission[]
 
+  @@unique([classId, studentNumber]) // migrations/manual/add_student_number_unique_per_class.sql
   @@map("students")
 }
 

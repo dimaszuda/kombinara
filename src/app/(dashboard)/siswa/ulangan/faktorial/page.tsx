@@ -238,12 +238,9 @@ export default function AsesmenFaktorialPage() {
         if (cancelled) return;
 
         if (!res.ok) {
-          // API error — allow access with all questions as fallback
-          // TODO: update check-access API to support faktorial module
-          setAccessAllowed(true);
-          const allQuestions = SOAL_DATA.map((s) => s.question_number);
-          setRemainingQuestions(allQuestions);
-          setAnswers(allQuestions.map(() => ({ cara_hitung: "", jawaban_akhir: "" })));
+          // Cek akses gagal → tutup (LockedScreen: pesan + "Coba lagi"), jangan buka semua soal.
+          setAccessAllowed(false);
+          setMissingSections([]);
           return;
         }
 
@@ -268,11 +265,9 @@ export default function AsesmenFaktorialPage() {
         setAnswers(remaining.map(() => ({ cara_hitung: "", jawaban_akhir: "" })));
       } catch {
         if (!cancelled) {
-          // Network error — allow access with all questions as fallback
-          setAccessAllowed(true);
-          const allQuestions = SOAL_DATA.map((s) => s.question_number);
-          setRemainingQuestions(allQuestions);
-          setAnswers(allQuestions.map(() => ({ cara_hitung: "", jawaban_akhir: "" })));
+          // Cek akses gagal → tutup (LockedScreen: pesan + "Coba lagi"), jangan buka semua soal.
+          setAccessAllowed(false);
+          setMissingSections([]);
         }
       }
     }
@@ -796,6 +791,7 @@ function LockedScreen({ missingSections, summary }: LockedScreenProps) {
             Tidak dapat memeriksa status materi saat ini. Silakan coba lagi
             beberapa saat.
           </p>
+          <button type="button" onClick={() => window.location.reload()} style={{ marginTop: 10, minHeight: 44, padding: "0 20px", borderRadius: 999, border: "1.5px solid #b91c1c", backgroundColor: "#fff", color: "#b91c1c", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Coba lagi</button>
         </div>
       )}
 

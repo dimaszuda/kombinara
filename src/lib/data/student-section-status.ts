@@ -224,8 +224,7 @@ export async function seedStudentSectionStatus(
 
   // Only check diagnostic if kaidah_penjumlahan is being seeded
   if (conceptsToSeed.includes("kaidah_penjumlahan")) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: passedAttempt } = await (supabaseClient as any)
+    const { data: passedAttempt } = await supabaseClient
       .from("diagnostic_attempts")
       .select("attempt_id")
       .eq("student_id", studentId)

@@ -677,6 +677,7 @@ function LockedScreen({ missingSections, summary }: LockedScreenProps) {
             Tidak dapat memeriksa status materi saat ini. Silakan coba lagi
             beberapa saat.
           </p>
+          <button type="button" onClick={() => window.location.reload()} style={{ marginTop: 10, minHeight: 44, padding: "0 20px", borderRadius: 999, border: "1.5px solid #b91c1c", backgroundColor: "#fff", color: "#b91c1c", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Coba lagi</button>
         </div>
       )}
 
