@@ -5,7 +5,7 @@
  *   → Mengembalikan status diagnostik siswa saat ini:
  *     - Apakah sudah pernah lulus?
  *     - Hasil terakhir (skor, detail per nomor)
- *     - Status cooldown untuk retry (10 menit setelah gagal)
+ *     - Status cooldown untuk retry (COOLDOWN_MINUTES setelah gagal)
  *
  * Response:
  * {
@@ -22,8 +22,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireSiswa } from "@/lib/auth/siswa";
-
-const COOLDOWN_MINUTES = 1;
+import { COOLDOWN_MINUTES } from "@/lib/data/asesmen-diagnostik";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 

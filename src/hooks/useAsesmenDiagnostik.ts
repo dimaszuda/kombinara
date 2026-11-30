@@ -5,7 +5,6 @@ import type { GradingResult } from "@/lib/data/asesmen-diagnostik";
 import { toGMT7ISO } from "@/lib/date";
 
 const AUTO_SAVE_DEBOUNCE_MS = 500;
-const COOLDOWN_MINUTES = 1;
 
 export interface DiagnosticStatus {
   status: "none" | "in_progress" | "passed" | "failed";
@@ -230,7 +229,8 @@ export function useAsesmenDiagnostik(): UseAsesmenDiagnostikReturn {
 
         if (!res.ok) throw new Error(`Server error: ${res.status}`);
 
-        const result: GradingResult = await res.json();
+        const result: GradingResult & { cooldownRemainingSeconds: number | null } = await res.json();
+        const cooldownSeconds = result.cooldownRemainingSeconds;
         setLastResult(result);
         setAutoSaveStatus("idle");
 
@@ -246,17 +246,13 @@ export function useAsesmenDiagnostik(): UseAsesmenDiagnostikReturn {
             correct: q.correct,
           })),
           lastSubmittedAt: toGMT7ISO(),
-          cooldownEndsAt: result.isPass
-            ? null
-            : toGMT7ISO(Date.now() + COOLDOWN_MINUTES * 60 * 1000),
-          cooldownRemainingSeconds: result.isPass
-            ? null
-            : COOLDOWN_MINUTES * 60,
+          cooldownEndsAt: cooldownSeconds ? toGMT7ISO(Date.now() + cooldownSeconds * 1000) : null,
+          cooldownRemainingSeconds: cooldownSeconds,
         }));
 
         // Set cooldown timer jika gagal
-        if (!result.isPass) {
-          setCooldownRemaining(COOLDOWN_MINUTES * 60);
+        if (cooldownSeconds) {
+          setCooldownRemaining(cooldownSeconds);
         }
 
         return result;

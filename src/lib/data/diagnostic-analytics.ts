@@ -12,6 +12,7 @@
 
 import { prisma } from "@/lib/prisma/client";
 import { Prisma } from "@prisma/client";
+import { classFilterSql } from "@/lib/data/class-filter";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -56,19 +57,12 @@ interface DiagnosticFilter {
 }
 
 function buildFilterClauses(filter: DiagnosticFilter): {
-  classJoin: Prisma.Sql;
   classWhere: Prisma.Sql;
   studentWhere: Prisma.Sql;
   attemptWhere: Prisma.Sql;
   studentExclude: Prisma.Sql;
 } {
-  const classJoin = filter.classIds && filter.classIds.length > 0
-    ? Prisma.sql``  // no extra join needed — we already join via students
-    : Prisma.empty;
-
-  const classWhere = filter.classIds && filter.classIds.length > 0
-    ? Prisma.sql`AND s.class_id IN (${Prisma.join(filter.classIds)})`
-    : Prisma.empty;
+  const classWhere = classFilterSql("s.class_id", filter.classIds);
 
   const studentWhere = filter.studentIds && filter.studentIds.length > 0
     ? Prisma.sql`AND da.student_id IN (${Prisma.join(filter.studentIds)})`
@@ -93,7 +87,7 @@ function buildFilterClauses(filter: DiagnosticFilter): {
     attemptWhere = Prisma.empty;
   }
 
-  return { classJoin, classWhere, studentWhere, attemptWhere, studentExclude };
+  return { classWhere, studentWhere, attemptWhere, studentExclude };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -164,12 +158,7 @@ export async function getDiagnosticScoreDistribution(
 export async function getDiagnosticDurationScatter(
   filter: DiagnosticFilter = {}
 ): Promise<DurationScatterItem[]> {
-  const { classWhere, studentWhere, studentExclude } =
-    buildFilterClauses({
-      ...filter,
-      // Default: exclude test accounts if not explicitly overridden
-      excludeStudentIds: filter.excludeStudentIds ?? [10, 27, 29, 76],
-    });
+  const { classWhere, studentWhere, studentExclude } = buildFilterClauses(filter);
 
   const rows = await prisma.$queryRaw<Array<{
     total_score: number;

@@ -5,11 +5,8 @@
  *   -> Checks whether the student has completed the prerequisite section
  *      (contoh_soal) before accessing aktivitas_siswa for a given concept.
  *
- * Gate rule (hardcoded, per current requirements):
- *   concept_id = kaidah_perkalian  ->  requires section contoh_soal = completed
- *
- *   Other concept_ids are NOT supported yet; the endpoint will reject them
- *   with a 400 error rather than silently allowing access.
+ * Gate rule: lihat GATE_RULES (kaidah_perkalian, faktorial, permutasi_siklis, kombinasi ->
+ *   contoh_soal = completed). concept_id lain ditolak 400, bukan diizinkan diam-diam.
  *
  * Response (200):
  * {
@@ -22,7 +19,7 @@ import { NextResponse } from "next/server";
 import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 
-// ─── Gate Configuration (hardcoded -- see BATASAN) ─────────────────────────
+// ─── Gate Configuration ─────────────────────────
 
 interface GateRule {
   conceptId: string;

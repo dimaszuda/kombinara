@@ -63,6 +63,9 @@ export interface GradingResult {
   feedback: string | null;
 }
 
+/** Jeda sebelum siswa boleh mengulang setelah gagal. Dipakai /status (timer UI) dan /attempt (penolakan 429). */
+export const COOLDOWN_MINUTES = 1;
+
 // ═══════════════════════════════════════════════════════════════
 // Answer Key — 10 Questions
 // ═══════════════════════════════════════════════════════════════

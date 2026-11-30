@@ -49,8 +49,7 @@ export async function GET(req: Request) {
         .filter((id) => !isNaN(id))
     : undefined;
 
-  // Batasi ke kelas milik guru. Kosong = guru tidak boleh melihat data apa pun —
-  // JANGAN diteruskan ke fungsi analytics (bagi mereka kosong = semua kelas).
+  // Batasi ke kelas milik guru. Kosong = guru tidak boleh melihat data apa pun → langsung kembalikan data kosong.
   const classIds = scopeClassIds(requestedClassIds, guru.classIds);
   if (classIds.length === 0) {
     const overview = await getGuruDashboardData(guru.classIds, []);

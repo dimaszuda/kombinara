@@ -9,6 +9,7 @@
 
 import { prisma } from "@/lib/prisma/client";
 import { Prisma } from "@prisma/client";
+import { classFilterSql } from "@/lib/data/class-filter";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -46,9 +47,7 @@ export interface JourneyAnalyticsData {
 export async function getPendahuluanJourney(
   classIds?: number[]
 ): Promise<PendahuluanJourneyItem[]> {
-  const classWhere = classIds && classIds.length > 0
-    ? Prisma.sql`AND a.class_id IN (${Prisma.join(classIds)})`
-    : Prisma.empty;
+  const classWhere = classFilterSql("a.class_id", classIds);
 
   const rows = await prisma.$queryRaw<Array<{
     student_id: number;
@@ -112,9 +111,7 @@ export async function getMateriJourney(
 ): Promise<MateriJourneyItem[]> {
   console.log("[getMateriJourney] 📋 materis:", materis, "| classIds:", classIds, "| searchName:", searchName);
 
-  const classWhere = classIds && classIds.length > 0
-    ? Prisma.sql`AND a.class_id IN (${Prisma.join(classIds)})`
-    : Prisma.empty;
+  const classWhere = classFilterSql("a.class_id", classIds);
 
   const nameWhere = searchName
     ? Prisma.sql`AND LOWER(a.name) LIKE ${"%" + searchName.toLowerCase() + "%"}`

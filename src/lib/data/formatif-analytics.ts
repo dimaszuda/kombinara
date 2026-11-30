@@ -11,6 +11,7 @@
 
 import { prisma } from "@/lib/prisma/client";
 import { Prisma } from "@prisma/client";
+import { classFilterSql } from "@/lib/data/class-filter";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -99,20 +100,6 @@ export const SCORE_RANGES = [
   "90-100",
 ] as const;
 
-/** Titik tengah (midpoint) setiap range untuk kalkulasi statistik */
-const RANGE_MIDPOINTS: Record<string, number> = {
-  "0-10": 5,
-  "10-20": 15,
-  "20-30": 25,
-  "30-40": 35,
-  "40-50": 45,
-  "50-60": 55,
-  "60-70": 65,
-  "70-80": 75,
-  "80-90": 85,
-  "90-100": 95,
-};
-
 // ═══════════════════════════════════════════════════════════════
 // Filter helpers
 // ═══════════════════════════════════════════════════════════════
@@ -133,10 +120,7 @@ function buildFormatifFilterClauses(filter: FormatifFilter): {
   conceptWhere: Prisma.Sql;
   studentExclude: Prisma.Sql;
 } {
-  const classWhere =
-    filter.classIds && filter.classIds.length > 0
-      ? Prisma.sql`AND s.class_id IN (${Prisma.join(filter.classIds)})`
-      : Prisma.empty;
+  const classWhere = classFilterSql("s.class_id", filter.classIds);
 
   const conceptWhere =
     filter.conceptIds && filter.conceptIds.length > 0
@@ -304,10 +288,7 @@ export async function getFormatifStats(
 export async function getFormatifDurationScatter(
   filter: FormatifFilter = {}
 ): Promise<FormatifDurationScatterItem[]> {
-  const classWhere =
-    filter.classIds && filter.classIds.length > 0
-      ? Prisma.sql`AND s.class_id IN (${Prisma.join(filter.classIds)})`
-      : Prisma.empty;
+  const classWhere = classFilterSql("s.class_id", filter.classIds);
 
   const conceptWhere =
     filter.conceptIds && filter.conceptIds.length > 0
@@ -394,10 +375,7 @@ export async function getFormatifDurationScatter(
 export async function getFormatifAttemptDistribution(
   filter: FormatifFilter = {}
 ): Promise<FormatifAttemptDistributionItem[]> {
-  const classWhere =
-    filter.classIds && filter.classIds.length > 0
-      ? Prisma.sql`AND s.class_id IN (${Prisma.join(filter.classIds)})`
-      : Prisma.empty;
+  const classWhere = classFilterSql("s.class_id", filter.classIds);
 
   const studentExclude =
     filter.excludeStudentIds && filter.excludeStudentIds.length > 0
@@ -456,10 +434,7 @@ export async function getFormatifAttemptDistribution(
 export async function getFormatifDetailPerSiswa(
   filter: FormatifFilter = {}
 ): Promise<FormatifDetailItem[]> {
-  const classWhere =
-    filter.classIds && filter.classIds.length > 0
-      ? Prisma.sql`AND a.class_id IN (${Prisma.join(filter.classIds)})`
-      : Prisma.empty;
+  const classWhere = classFilterSql("a.class_id", filter.classIds);
 
   const conceptWhere =
     filter.conceptIds && filter.conceptIds.length > 0

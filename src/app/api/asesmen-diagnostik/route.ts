@@ -9,10 +9,18 @@
  * 1. Autentikasi user via Supabase session
  * 2. Ambil student_id dari tabel students
  * 3. Grade jawaban
- * 4. Simpan ke diagnostic_attempts + diagnostic_answers
+ * 4. Simpan ke diagnostic_attempts + diagnostic_answers (ditunggu: jika gagal → 500, siswa diminta kirim ulang;
+ *    hasil lulus yang tidak tercatat membuat materi tetap terkunci)
+ *
+ * Response juga membawa cooldownRemainingSeconds (null jika lulus) agar timer UI = aturan server.
  */
 import { NextResponse } from "next/server";
-import { gradeAnswers, type StudentAnswers } from "@/lib/data/asesmen-diagnostik";
+import {
+  gradeAnswers,
+  COOLDOWN_MINUTES,
+  type StudentAnswers,
+  type GradingResult,
+} from "@/lib/data/asesmen-diagnostik";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireSiswa } from "@/lib/auth/siswa";
 import { toGMT7ISO } from "@/lib/date";
@@ -48,15 +56,20 @@ export async function POST(req: Request) {
     const result = await gradeAnswers(answers);
 
     // ── 6. Persist ke database ─────────────────────────────────
-    // Jalankan secara fire-and-forget — jangan blokir respons ke siswa
     const attemptId: number | null =
       typeof body.attempt_id === "number" ? body.attempt_id : null;
 
-    persistAttempt(await createSupabaseServerClient(), studentId, attemptId, answers, result).catch((err) => {
+    try {
+      await persistAttempt(await createSupabaseServerClient(), studentId, attemptId, answers, result);
+    } catch (err) {
       console.error("[asesmen-diagnostik] failed to persist attempt:", err);
-    });
+      return NextResponse.json({ error: "Gagal menyimpan hasil asesmen" }, { status: 500 });
+    }
 
-    return NextResponse.json(result);
+    return NextResponse.json({
+      ...result,
+      cooldownRemainingSeconds: result.isPass ? null : COOLDOWN_MINUTES * 60,
+    });
   } catch (error) {
     console.error("[asesmen-diagnostik] grading error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -64,10 +77,8 @@ export async function POST(req: Request) {
 }
 
 // ══════════════════════════════════════════════════════════════
-// Persist helper — dipisahkan agar tidak memblokir grading
+// Persist helper
 // ══════════════════════════════════════════════════════════════
-
-import type { GradingResult } from "@/lib/data/asesmen-diagnostik";
 
 async function persistAttempt(
   _supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -92,15 +103,20 @@ async function persistAttempt(
 
   if (finalAttemptId) {
     // 6a. Update attempt in_progress yang sudah ada
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("diagnostic_attempts")
       .update(finalFields)
       .eq("attempt_id", finalAttemptId)
       .eq("student_id", studentId)
-      .eq("status", "in_progress");
+      .eq("status", "in_progress")
+      .select("attempt_id");
 
     if (error) throw new Error(`Update attempt failed: ${error.message}`);
-  } else {
+    // attempt_id bukan milik siswa ini / sudah disubmit → catat sebagai attempt baru (jangan tulis jawaban ke attempt itu)
+    if (!updated?.length) finalAttemptId = null;
+  }
+
+  if (!finalAttemptId) {
     // 6a-fallback. Tidak ada attempt_id — insert baru
     const { data: lastAttempt } = await supabase
       .from("diagnostic_attempts")

@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma/client";
 import { formatTanggal } from "@/lib/date";
 import { ALL_SECTIONS } from "@/lib/data/student-section-status";
 import { Prisma } from "@prisma/client";
+import { classFilterSql } from "@/lib/data/class-filter";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -85,23 +86,21 @@ export async function getTotalKelas(classIds: number[]): Promise<number> {
 
 /** Total Siswa — difilter oleh kelas */
 export async function getTotalSiswa(classIds?: number[]): Promise<number> {
-  const hasFilter = classIds && classIds.length > 0;
   return prisma.student.count({
     where: {
       user: { role: "siswa" },
-      ...(hasFilter ? { classId: { in: classIds } } : {}),
+      classId: { in: classIds ?? [] },
     },
   });
 }
 
 /** Breakdown gender siswa (laki-laki / perempuan) — difilter oleh kelas */
 export async function getSiswaGenderBreakdown(classIds?: number[]): Promise<GenderBreakdown[]> {
-  const hasFilter = classIds && classIds.length > 0;
   const result = await prisma.student.groupBy({
     by: ["gender"],
     where: {
       user: { role: "siswa" },
-      ...(hasFilter ? { classId: { in: classIds } } : {}),
+      classId: { in: classIds ?? [] },
     },
     _count: { _all: true },
   });
@@ -178,9 +177,7 @@ export async function getDistribusiKelas(classIds: number[]): Promise<Distribusi
 export async function getDaftarSiswa(
   classIds?: number[]
 ): Promise<DaftarSiswaItem[]> {
-  const whereClass = classIds && classIds.length > 0
-    ? { classId: { in: classIds } }
-    : {};
+  const whereClass = { classId: { in: classIds ?? [] } };
 
   const students = await prisma.student.findMany({
     where: {
@@ -250,9 +247,7 @@ export async function getStudentProgress(
   const isMateriAll = !materis || materis.length === 0;
 
   // Build filter fragments
-  const classFilter = classIds && classIds.length > 0
-    ? Prisma.sql`AND d.class_id IN (${Prisma.join(classIds)})`
-    : Prisma.empty;
+  const classFilter = classFilterSql("d.class_id", classIds);
   const nameFilter = searchName
     ? Prisma.sql`AND LOWER(a.name) LIKE ${"%" + searchName.toLowerCase() + "%"}`
     : Prisma.empty;

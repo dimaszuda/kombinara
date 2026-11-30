@@ -3,6 +3,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { RichText } from "@/components/shared/RichText";
 import { useAsesmenDiagnostik } from "@/hooks/useAsesmenDiagnostik";
+import { SAVE_FAILED_TEXT } from "@/components/activity/ActivityLoadError";
 import type { GradingResult } from "@/lib/data/asesmen-diagnostik";
 
 const inputBase =
@@ -158,6 +159,7 @@ export default function AsesmenDiagnostik({ onPass }: AsesmenDiagnostikProps) {
     } = useAsesmenDiagnostik();
 
     const [showResult, setShowResult] = useState(false);
+    const [submitFailed, setSubmitFailed] = useState(false);
     const formRef = useRef<HTMLFormElement>(null);
 
     // Helper: dapatkan jawaban untuk sub-soal tertentu
@@ -184,7 +186,14 @@ export default function AsesmenDiagnostik({ onPass }: AsesmenDiagnostikProps) {
                 }
             }
 
-            const result: GradingResult = await submitAnswers(merged);
+            setSubmitFailed(false);
+            let result: GradingResult;
+            try {
+                result = await submitAnswers(merged);
+            } catch {
+                setSubmitFailed(true);
+                return;
+            }
             setShowResult(true);
 
             if (result.isPass) {
@@ -683,6 +692,7 @@ export default function AsesmenDiagnostik({ onPass }: AsesmenDiagnostikProps) {
                 {/* ═══════════════ Submit & Feedback ═══════════════ */}
                 <div className="flex flex-col items-center gap-4 pt-4 border-t border-line">
                     {!showResult ? (
+                        <>
                         <button
                             type="submit"
                             disabled={isSubmitting}
@@ -711,6 +721,12 @@ export default function AsesmenDiagnostik({ onPass }: AsesmenDiagnostikProps) {
                                 "Submit"
                             )}
                         </button>
+                        {submitFailed && (
+                            <p role="alert" className="text-sm font-semibold text-danger-strong text-center">
+                                {SAVE_FAILED_TEXT}
+                            </p>
+                        )}
+                        </>
                     ) : (
                         <ResultFeedback
                             result={lastResult!}

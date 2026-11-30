@@ -1,31 +1,21 @@
 /**
- * Kaidah Perkalian -- Status API (REFACTORED)
+ * Kaidah Perkalian -- Status API
  *
  * GET /api/kaidah-perkalian/status
- *   Returns section-by-section status from student_section_status
- *   PLUS aktivitas_siswa aggregate. No longer queries answer tables.
+ *   Returns section-by-section status from student_section_status.
  *
  * Response:
  * {
- *   sections: Record<string, "locked" | "unlocked" | "completed">,
- *   aktivitasSiswa: {
- *     completedCount: number,
- *     totalCount: number,
- *     allCompleted: boolean
- *   }
+ *   sections: Record<string, "locked" | "unlocked" | "completed">
  * }
  *
  * Section keys returned:
  *   eksplorasi_kontekstual, aktivitas_deep_learning, penjelasan_konsep,
  *   contoh_soal, refleksi_mini
- *
- * NOTE: aktivitas_siswa is NOT a row in student_section_status --
- *       it is returned as a separate aggregate from aktivitas_siswa_entries.
  */
 import { NextResponse } from "next/server";
 import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
-import { getAktivitasSiswaStatus } from "@/lib/data/student-section-status";
 
 const CONCEPT_ID = "kaidah_perkalian";
 
@@ -35,23 +25,16 @@ export async function GET() {
     if ("error" in auth) return auth.error;
     const { studentId } = auth;
 
-    // Run both queries in parallel (via Promise.all)
-    const [sectionRows, aktivitasStatus] = await Promise.all([
-      // Query 1: student_section_status for this concept
-      prisma.studentSectionStatus.findMany({
-        where: {
-          studentId,
-          conceptId: CONCEPT_ID,
-        },
-        select: {
-          section: true,
-          status: true,
-        },
-      }),
-
-      // Query 2: aktivitas_siswa_entries aggregate
-      getAktivitasSiswaStatus(prisma, studentId, CONCEPT_ID),
-    ]);
+    const sectionRows = await prisma.studentSectionStatus.findMany({
+      where: {
+        studentId,
+        conceptId: CONCEPT_ID,
+      },
+      select: {
+        section: true,
+        status: true,
+      },
+    });
 
     // Build map: section -> status
     const sections: Record<string, string> = {};
@@ -59,14 +42,7 @@ export async function GET() {
       sections[row.section] = row.status;
     }
 
-    return NextResponse.json({
-      sections,
-      aktivitasSiswa: {
-        completedCount: aktivitasStatus.completedCount,
-        totalCount: aktivitasStatus.totalCount,
-        allCompleted: aktivitasStatus.allCompleted,
-      },
-    });
+    return NextResponse.json({ sections });
   } catch (error) {
     console.error("[GET /api/kaidah-perkalian/status] Error:", error);
     return NextResponse.json(

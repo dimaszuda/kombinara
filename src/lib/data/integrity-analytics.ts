@@ -11,6 +11,7 @@
 
 import { prisma } from "@/lib/prisma/client";
 import { Prisma } from "@prisma/client";
+import { classFilterSql } from "@/lib/data/class-filter";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -77,10 +78,7 @@ interface IntegrityFilter {
 export async function getIntegrityEvents(
   filter: IntegrityFilter = {}
 ): Promise<IntegrityEventItem[]> {
-  const classWhere =
-    filter.classIds && filter.classIds.length > 0
-      ? Prisma.sql`AND c.class_id IN (${Prisma.join(filter.classIds)})`
-      : Prisma.empty;
+  const classWhere = classFilterSql("c.class_id", filter.classIds);
 
   const moduleWhere =
     filter.conceptIds && filter.conceptIds.length > 0

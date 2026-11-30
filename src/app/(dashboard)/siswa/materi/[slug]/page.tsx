@@ -61,14 +61,9 @@ interface PenjumlahanStatusResponse {
   sections: Record<string, "locked" | "unlocked" | "completed">;
 }
 
-/** Status respons dari /api/kaidah-perkalian/status (REFACTORED) */
+/** Status respons dari /api/kaidah-perkalian/status */
 interface PerkalianStatusResponse {
   sections: Record<string, "locked" | "unlocked" | "completed">;
-  aktivitasSiswa: {
-    completedCount: number;
-    totalCount: number;
-    allCompleted: boolean;
-  };
 }
 
 export default function MateriDetailPage({
@@ -89,12 +84,6 @@ export default function MateriDetailPage({
     useState<Record<number, boolean>>({});
   const [perkalianCompletedSections, setPerkalianCompletedSections] =
     useState<Record<number, boolean>>({});
-  // aktivitas_siswa aggregate for kaidah_perkalian
-  const [aktivitasSiswaStatus, setAktivitasSiswaStatus] = useState<{
-    completedCount: number;
-    totalCount: number;
-    allCompleted: boolean;
-  }>({ completedCount: 0, totalCount: 0, allCompleted: false });
   const contentRef = useRef<HTMLDivElement>(null);
 
   // ── Cek semua status saat mount ──────────────────────────────────
@@ -111,7 +100,7 @@ export default function MateriDetailPage({
 
         if (cancelled) return;
 
-        // Fetch semua status secara paralel (3 sumber: diagnostic, student_section_status, aktivitas_siswa)
+        // Fetch semua status secara paralel (diagnostic + student_section_status)
         const [diagRes, apersepsiRes, penjumlahanRes, perkalianRes] =
           await Promise.allSettled([
             fetch("/api/asesmen-diagnostik/status"),
@@ -195,7 +184,7 @@ export default function MateriDetailPage({
           console.warn("[materi-page] kaidah-penjumlahan status fetch failed:", penjumlahanRes);
         }
 
-        // ── Kaidah Perkalian (REFACTORED: sections map + aktivitasSiswa aggregate) ─
+        // ── Kaidah Perkalian ─
         if (
           perkalianRes.status === "fulfilled" &&
           perkalianRes.value.ok
@@ -221,7 +210,6 @@ export default function MateriDetailPage({
           if (data.sections["refleksi_mini"] === "completed") cs[7] = true;
 
           setPerkalianCompletedSections(cs);
-          setAktivitasSiswaStatus(data.aktivitasSiswa ?? { completedCount: 0, totalCount: 0, allCompleted: false });
           if (data.sections["refleksi_mini"] === "completed") setPassKaidahPerkalian(true);
         } else {
           console.warn("[materi-page] kaidah-perkalian status fetch failed:", perkalianRes);

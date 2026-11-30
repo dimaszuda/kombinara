@@ -5,8 +5,8 @@
  *   1. Role terverifikasi `app_metadata.role === "guru"` (lihat `src/lib/auth/roles.ts`).
  *   2. Baris `teachers` di DB — menentukan sekolah dan kelas yang BOLEH dilihat guru.
  *
- * Fungsi analytics di `src/lib/data/*` menganggap `classIds` kosong/undefined = SEMUA kelas.
- * Karena itu route guru WAJIB memakai `scopeClassIds()` dan berhenti lebih awal jika hasilnya kosong.
+ * Route guru WAJIB memakai `scopeClassIds()` sebelum memanggil fungsi analytics di `src/lib/data/*`.
+ * (Fungsi itu menganggap `classIds` kosong = tidak ada data, lihat `classFilterSql()`.)
  */
 
 import { NextResponse } from "next/server";
@@ -63,7 +63,7 @@ export async function requireGuru(): Promise<{ guru: GuruContext } | { error: Ne
  * Batasi filter kelas dari request ke kelas milik guru.
  * - Tanpa filter → semua kelas guru.
  * - Dengan filter → irisan filter ∩ kelas guru (kelas lain diabaikan diam-diam).
- * Hasil kosong berarti guru tidak boleh melihat data apa pun → pemanggil harus return data kosong.
+ * Hasil kosong berarti guru tidak boleh melihat data apa pun → pemanggil boleh langsung return data kosong.
  */
 export function scopeClassIds(requested: number[] | undefined, allowed: number[]): number[] {
   if (!requested || requested.length === 0) return allowed;

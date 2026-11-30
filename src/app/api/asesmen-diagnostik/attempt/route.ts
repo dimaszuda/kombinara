@@ -13,8 +13,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireSiswa } from "@/lib/auth/siswa";
 import { toGMT7ISO } from "@/lib/date";
-
-const COOLDOWN_MINUTES = 2;
+import { COOLDOWN_MINUTES } from "@/lib/data/asesmen-diagnostik";
 
 // ─── GET — ambil / buat attempt ──────────────────────────────────────────────
 

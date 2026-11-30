@@ -32,8 +32,8 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
  *   eksplorasi_kontekstual -> aktivitas_deep_learning -> penjelasan_konsep
  *   -> contoh_soal -> refleksi_mini
  *
- * NOTE: aktivitas_siswa is NOT in this array -- its status is read directly
- * from tabel aktivitas_siswa_entries, not from student_section_status.
+ * NOTE: aktivitas_siswa is NOT in this array -- jawabannya ada di aktivitas_siswa_entries
+ * (dibaca dashboard guru) dan tidak menggerbangi section mana pun.
  */
 export const MATERI_SECTIONS = [
   // ── kaidah_penjumlahan (8 sections) ──
@@ -220,7 +220,6 @@ export async function seedStudentSectionStatus(
   }
 
   // ── Step 2: Determine initial unlock status ─────────────────
-  const firstConcept = conceptsToSeed[0];
   let hasPassedDiagnostic = false;
 
   // Only check diagnostic if kaidah_penjumlahan is being seeded
@@ -247,12 +246,12 @@ export async function seedStudentSectionStatus(
     const isFirstInConcept = sectionsToSeed.findIndex(
       (s) => s.conceptId === item.conceptId
     ) === index;
-    // First section of a concept is unlocked if:
-    // - For kaidah_penjumlahan: only if diagnostic passed
-    // - For other concepts: always unlocked (they start after previous concept done)
-    const shouldUnlock = isFirstInConcept && (
-      item.conceptId !== "kaidah_penjumlahan" || hasPassedDiagnostic
-    );
+    // Hanya section pertama kaidah_penjumlahan (jika diagnostik lulus). Section pertama konsep berikutnya
+    // dibuka completeSectionAndUnlockNext saat section terakhir konsep sebelumnya selesai (index+1).
+    // shortcut: konsep yang baru di-seed SETELAH konsep sebelumnya selesai tetap locked; aman karena UI dan
+    // completeSectionAndUnlockNext tidak menggerbangi section pertama sebuah konsep. Perbaiki jika gate itu dipakai.
+    const shouldUnlock =
+      isFirstInConcept && item.conceptId === "kaidah_penjumlahan" && hasPassedDiagnostic;
 
     return {
       studentId,
@@ -453,11 +452,7 @@ export async function seedKombinasiSectionStatus(
  * 3. If a next step exists, set its status to 'unlocked' ONLY if it is
  *    currently 'locked'. Never overwrite 'unlocked' or 'completed'.
  *    If the row doesn't exist, create it with 'unlocked'.
- * 4. SPECIAL CASE: When kaidah_perkalian.contoh_soal completes,
- *    the next section kaidah_perkalian.refleksi_mini MUST NOT
- *    be unlocked unless ALL aktivitas_siswa_entries for concept_id
- *    'kaidah_perkalian' are also completed.
- * 5. Cross-concept transition uses the SAME index+1 logic -- no special branching.
+ * 4. Cross-concept transition uses the SAME index+1 logic -- no special branching.
  *
  * The function can operate standalone (creates its own transaction) or be
  * passed an existing transaction client via `tx` to participate in a larger
@@ -595,23 +590,7 @@ export async function completeSectionAndUnlockNext(
     return;
   }
 
-  // ── 3. Special case: aktivitas_siswa gate for refleksi_mini ──
-  // When completing kaidah_perkalian.contoh_soal (index 11), the next
-  // section in the array is kaidah_perkalian.refleksi_mini (index 12).
-  // refleksi_mini must NOT be unlocked until ALL aktivitas_siswa_entries
-  // for kaidah_perkalian are completed.
-  if (
-    conceptId === "kaidah_perkalian" &&
-    section === "contoh_soal"
-  ) {
-    const aktivitasStatus = await getAktivitasSiswaStatus(db, studentId, "kaidah_perkalian");
-    if (!aktivitasStatus.allCompleted) {
-      // aktivitas_siswa belum semua selesai -- jangan unlock refleksi_mini dulu
-      return;
-    }
-  }
-
-  // ── 4. Unlock next section (upsert — resilient to missing rows) ──
+  // ── 3. Unlock next section (upsert — resilient to missing rows) ──
   // Uses ON CONFLICT ... DO UPDATE WHERE to only change status from 'locked' → 'unlocked'.
   // If the row doesn't exist, creates it with 'unlocked'.
   // If it exists as 'unlocked' or 'completed', leaves it unchanged.
@@ -625,70 +604,6 @@ export async function completeSectionAndUnlockNext(
     nextEntry.conceptId,
     nextEntry.section
   );
-}
-
-// ═══════════════════════════════════════════════════════════════
-// Aktivitas Siswa Helper
-// ═══════════════════════════════════════════════════════════════
-
-/**
- * Checks whether all aktivitas_siswa_entries for a given student+concept
- * are completed. Returns both the raw counts and a boolean flag.
- *
- * Called both from completeSectionAndUnlockNext (inside a transaction,
- * must use the transaction client) and from the status-fetching endpoint
- * (outside a transaction, uses the global prisma singleton).
- */
-export async function getAktivitasSiswaStatus(
-  db: PrismaClient,
-  studentId: number,
-  conceptId: string
-): Promise<{ completedCount: number; totalCount: number; allCompleted: boolean }> {
-  // Hitung total distinct question_key untuk concept_id ini
-  // (total entries yang HARUS dikerjakan; asumsi: semua question_key
-  // untuk concept_id ini tersedia di tabel aktivitas_siswa_entries atau
-  // didefinisikan di aplikasi layer).
-  //
-  // Untuk sementara, kita hitung total dari entries yang already submitted
-  // sebagai proxy. Kalau perlu hardcode total per concept, bisa di-refine.
-  const completedCountResult = await db.aktivitasSiswaEntry.count({
-    where: {
-      studentId,
-      conceptId,
-      isCorrect: true,
-    },
-  });
-
-  // Total entries yang harus dikerjakan ditentukan dari jumlah
-  // distinct question_key di tabel untuk concept ini.
-  // NOTE: Ini proxy -- idealnya totalCount diambil dari konstanta
-  // atau dari tabel activity_templates. Untuk sekarang, kita asumsikan
-  // completedCount >= threshold tertentu (misal: minimal 2 entry).
-  // Akan di-refine jika ada tabel template aktivitas.
-  const totalDistinctQuestions = await db.aktivitasSiswaEntry.groupBy({
-    by: ["questionKey"],
-    where: {
-      conceptId,
-    },
-    _count: true,
-  });
-
-  // Count how many distinct question_key are completed correctly
-  const correctDistinctResult = await db.aktivitasSiswaEntry.groupBy({
-    by: ["questionKey"],
-    where: {
-      studentId,
-      conceptId,
-      isCorrect: true,
-    },
-    _count: true,
-  });
-
-  const totalCount = totalDistinctQuestions.length;
-  const completedCount = correctDistinctResult.length;
-  const allCompleted = totalCount > 0 && completedCount >= totalCount;
-
-  return { completedCount, totalCount, allCompleted };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -721,7 +636,7 @@ const LAST_QUESTION_KEY_MAP: Record<string, Record<string, string>> = {
   },
   faktorial: {
     eksplorasi_kontekstual: "faktorialNotasi",
-    contoh_soal: "penjumlahan_transport",
+    contoh_soal: "penjumlahan_transport", // benar: Faktorial.tsx memakai ulang nama key dari kaidah penjumlahan
     refleksi_mini: "refleksi_faktorial_4",
   },
   permutasi_r_unsur_dari_n_unsur: {
