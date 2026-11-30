@@ -264,12 +264,25 @@ export const AsesmenFormatifEvaluateBatchPrompt = async (
 
 // ---------------------------------------------------------------------------
 // Chat — Panel chatbot (dengan / tanpa konteks seleksi teks)
-// Sliding window: history 5 percakapan terakhir untuk menjaga konteks.
+// Sliding window: history dikirim client (10 pesan terakhir + pesan soal yang di-pin).
 // ---------------------------------------------------------------------------
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+}
+
+/** Semua konteks yang masuk ke prompt chat selain pertanyaan (juga dipakai sebagai kunci cache). */
+export interface ChatPromptContext {
+  history: ChatMessage[];
+  selectedText?: string;
+  contextBefore?: string;
+  contextAfter?: string;
+  activeSection?: string;
+  completedSections?: string[];
+  materiSlug?: string;
+  /** Teks halaman yang sedang terlihat di layar siswa */
+  pageText?: string;
 }
 
 /** Mapping section key → label yang mudah dibaca AI (hanya section MATERI) */
@@ -322,6 +335,7 @@ const MATERI_LABELS: Record<string, string> = {
   faktorial: "Faktorial",
   permutasi: "Permutasi",
   kombinasi: "Kombinasi",
+  penutup: "Halaman Penutup (Soal Tantangan, Asesmen Diri, Refleksi Mendalam, Rangkuman Konsep, Glosarium)",
 };
 
 /**
@@ -464,92 +478,41 @@ Arti tanda: ✓ selesai, ▶ sedang dikerjakan, ○ terbuka tapi belum selesai.
 // ─── Shared helper: build messages array ──────────────────────────────────
 function buildChatMessages(
   question: string,
-  selectedText?: string,
-  contextBefore?: string,
-  contextAfter?: string,
-  history?: ChatMessage[],
-  activeSection?: string,
-  completedSections?: string[],
-  materiSlug?: string
+  ctx: ChatPromptContext
 ): Array<{ role: "system" | "user" | "assistant"; content: string }> {
-  const hasSelectionContext = !!(selectedText && (contextBefore || contextAfter));
-  const sectionCtx = buildSectionContext(activeSection, completedSections, materiSlug);
+  const parts: string[] = [];
 
-  let userMessage: string;
+  const sectionCtx = buildSectionContext(ctx.activeSection, ctx.completedSections, ctx.materiSlug);
+  if (sectionCtx) parts.push(sectionCtx);
 
-  if (hasSelectionContext) {
-    userMessage = PROMPTS.chat.user(selectedText!, contextBefore ?? "", contextAfter ?? "", question);
-    if (sectionCtx) {
-      userMessage = `${sectionCtx}\n\n${userMessage}`;
-    }
-  } else if (sectionCtx) {
-    userMessage = `${sectionCtx}\n\nPertanyaan siswa: ${question}`;
-  } else {
-    userMessage = `Pertanyaan siswa: ${question}`;
+  if (ctx.pageText) {
+    parts.push(`-- Teks yang sedang terlihat di layar siswa (bisa terpotong) --\n${ctx.pageText}`);
   }
 
-  const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+  parts.push(
+    ctx.selectedText
+      ? PROMPTS.chat.user(ctx.selectedText, ctx.contextBefore ?? "", ctx.contextAfter ?? "", question)
+      : `Pertanyaan siswa: ${question}`
+  );
+
+  return [
     { role: "system", content: PROMPTS.chat.system },
+    ...ctx.history,
+    { role: "user", content: parts.join("\n\n") },
   ];
-
-  if (history && history.length > 0) {
-    for (const msg of history) {
-      messages.push({ role: msg.role, content: msg.content });
-    }
-  }
-
-  messages.push({ role: "user", content: userMessage });
-
-  return messages;
 }
 
-export const ChatPrompt = async (
-  question: string,
-  selectedText?: string,
-  contextBefore?: string,
-  contextAfter?: string,
-  history?: ChatMessage[],
-  activeSection?: string,
-  completedSections?: string[],
-  materiSlug?: string
-): Promise<string> => {
-  const messages = buildChatMessages(
-    question, selectedText, contextBefore, contextAfter,
-    history, activeSection, completedSections, materiSlug,
-  );
-
-  const response = await client.chat.completions.create({
-    model: "gpt-4o",
-    messages,
-    temperature: 0.7,
-  });
-
-  return (
-    response.choices[0]?.message?.content ??
-    "Maaf, Kombi lagi ada kendala nih. Coba tanyakan lagi ya!"
-  );
-};
-
-// ─── Streaming variant for SSE ────────────────────────────────────────────
+// ─── Streaming chat (SSE) ─────────────────────────────────────────────────
 export async function* ChatPromptStream(
   question: string,
-  selectedText?: string,
-  contextBefore?: string,
-  contextAfter?: string,
-  history?: ChatMessage[],
-  activeSection?: string,
-  completedSections?: string[],
-  materiSlug?: string
+  ctx: ChatPromptContext
 ): AsyncGenerator<string> {
-  const messages = buildChatMessages(
-    question, selectedText, contextBefore, contextAfter,
-    history, activeSection, completedSections, materiSlug,
-  );
-
   const stream = await client.chat.completions.create({
     model: "gpt-4o",
-    messages,
-    temperature: 0.7,
+    messages: buildChatMessages(question, ctx),
+    // Rendah: jawaban hitungan harus konsisten, bukan kreatif.
+    temperature: 0.3,
+    max_tokens: 600,
     stream: true,
   });
 

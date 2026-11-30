@@ -7,20 +7,20 @@
  * 3. Jika similarity ≥ threshold DAN lab (konteks percakapan) cocok → cache HIT
  * 4. Jika MISS → panggil AI → simpan jawaban di Redis + vector di Upstash Vector
  *
- * Sliding Window Integration:
- * - `lab` parameter adalah fingerprint dari 3 pesan terakhir dalam history,
- *   sehingga pertanyaan yang sama dalam konteks percakapan berbeda TIDAK akan
- *   menghasilkan cache hit yang salah.
- * - History sliding window tetap dikirim ke AI saat cache MISS, menjaga
- *   kontinuitas percakapan.
+ * Konteks (`lab`):
+ * - `lab` adalah hash dari SEMUA yang membentuk prompt selain pertanyaan
+ *   (materi, section aktif, progres, teks layar, teks yang di-highlight, history). Jawaban
+ *   hanya dipakai ulang kalau konteksnya sama persis — pertanyaan "Rangkum materi ini"
+ *   di materi/progres berbeda TIDAK boleh berbagi jawaban.
  *
- * Edge Runtime compatible — semua operasi via REST (Upstash) atau HTTP (OpenAI).
+ * Node runtime (pakai modul `crypto`).
  */
 
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import OpenAI from "openai";
 import { Redis } from "@upstash/redis";
 import { Index } from "@upstash/vector";
+import type { ChatPromptContext } from "./client";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -104,17 +104,19 @@ export class SemanticCache {
    * Cari jawaban di cache berdasarkan pertanyaan + lab (konteks percakapan).
    *
    * @param question - Pertanyaan siswa (teks mentah)
-   * @param lab      - Fingerprint konteks percakapan (hash dari N pesan terakhir)
+   * @param lab      - Fingerprint konteks (lihat buildContextFingerprint)
    * @returns CacheEntry jika HIT, null jika MISS
    */
   async get(question: string, lab: string): Promise<CacheEntry | null> {
     try {
       const vector = await this.embed(question);
 
+      // Filter per lab: tanpa ini, top-1 hampir selalu milik konteks lain → selalu MISS.
       const results = await this.vectorIndex.query({
         vector,
         topK: 1,
         includeMetadata: true,
+        filter: `lab = '${lab}'`,
       });
 
       if (!results || results.length === 0) {
@@ -177,20 +179,9 @@ export class SemanticCache {
       .replace(/[?!.,;]+$/, "");
   }
 
-  /** Hash pendek djb2 (hex) — tidak butuh modul crypto, aman di semua runtime. */
-  private static hashString(s: string): string {
-    let h = 5381;
-    for (let i = 0; i < s.length; i++) {
-      h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-    }
-    return (h >>> 0).toString(16);
-  }
-
   /** Redis key untuk layer exact-match. */
   private exactKey(question: string, lab: string): string {
-    return `exact_cache:${lab}:${SemanticCache.hashString(
-      SemanticCache.normalizeQuestion(question)
-    )}`;
+    return `exact_cache:${lab}:${sha256(SemanticCache.normalizeQuestion(question))}`;
   }
 
   /**
@@ -277,41 +268,16 @@ export const semanticCache = new SemanticCache();
 // Sliding Window Context Fingerprint
 // ---------------------------------------------------------------------------
 
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
+function sha256(s: string): string {
+  return createHash("sha256").update(s).digest("hex");
 }
 
 /**
- * Buat "lab" fingerprint dari N pesan terakhir dalam history chat.
- *
- * Tujuannya: pertanyaan yang sama dalam konteks percakapan berbeda
- * TIDAK akan menghasilkan cache hit yang salah.
- *
- * Algoritma:
- * - Ambil 3 pesan USER terakhir (abaikan assistant)
- * - Gabungkan jadi satu string
- * - Hash pendek (first 12 char dari base64url)
- *
- * @param history - Array pesan chat (user + assistant)
- * @returns Fingerprint string, atau "__no_context__" jika history kosong
+ * "lab" = hash dari seluruh konteks prompt. Pertanyaan yang sama dengan konteks
+ * berbeda (materi, progres, seleksi, history) menghasilkan lab berbeda → tidak berbagi jawaban.
  */
-export function buildContextFingerprint(history?: ChatMessage[]): string {
-  if (!history || history.length === 0) {
-    return "__no_context__";
-  }
-
-  // Ambil maks 3 pesan USER terakhir untuk fingerprint
-  const userMessages = history
-    .filter((m) => m.role === "user")
-    .slice(-3)
-    .map((m) => m.content.trim().toLowerCase())
-    .join(" | ");
-
-  if (!userMessages) {
-    return "__no_context__";
-  }
-
-  // Hash sederhana: base64url dari buffer, ambil 12 karakter pertama
-  return Buffer.from(userMessages).toString("base64url").slice(0, 12);
+export function buildContextFingerprint(ctx: ChatPromptContext): string {
+  return sha256(
+    JSON.stringify({ ...ctx, completedSections: [...(ctx.completedSections ?? [])].sort() })
+  );
 }

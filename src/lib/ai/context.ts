@@ -28,6 +28,34 @@ function collectTextNodes(root: Node): Text[] {
 }
 
 /**
+ * Teks halaman yang sedang terlihat di layar (plus setengah layar di atas & bawah), maks `maxChars`.
+ * Dikirim ke Kombi supaya ia tahu soal/aktivitas yang sedang dilihat siswa tanpa harus ditempel.
+ * shortcut: rumus KaTeX ikut sebagai token MathML terpisah ("n ! ( n − r ) !"), struktur pecahan hilang.
+ */
+export function extractVisibleText(root: HTMLElement, maxChars = 3000): string {
+  const margin = window.innerHeight / 2;
+  const range = document.createRange();
+  const parts: string[] = [];
+  let total = 0;
+
+  for (const node of collectTextNodes(root)) {
+    // aria-hidden = salinan visual KaTeX (duplikat MathML) dan dekorasi
+    if (node.parentElement?.closest('[aria-hidden="true"]')) continue;
+    range.selectNodeContents(node);
+    const rect = range.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) continue; // tersembunyi
+    if (rect.bottom < -margin || rect.top > window.innerHeight + margin) continue;
+
+    const text = node.textContent!.trim();
+    parts.push(text);
+    total += text.length + 1;
+    if (total >= maxChars) break;
+  }
+
+  return parts.join(" ").slice(0, maxChars);
+}
+
+/**
  * Ambil n kalimat dari sebuah string teks.
  * Kalimat dipisahkan oleh . ! ? diikuti spasi atau akhir string.
  */

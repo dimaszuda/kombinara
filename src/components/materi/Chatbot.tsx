@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import type { SelectionContext } from "@/lib/ai/context";
+import { extractVisibleText, type SelectionContext } from "@/lib/ai/context";
 import { RichText } from "@/components/shared/RichText";
 import { markdownToHtml } from "@/lib/markdown";
 import { useDialog } from "@/hooks/useDialog";
@@ -73,6 +73,8 @@ interface ChatbotProps {
   otherPanelOpen: boolean;
   selectionContext?: SelectionContext | null;
   onClearContext?: () => void;
+  /** Area konten halaman — teks yang terlihat di layar ikut dikirim sebagai konteks */
+  pageRootRef?: React.RefObject<HTMLElement | null>;
   /** Section yang sedang aktif (dari sequential unlocking) */
   activeSection?: string | null;
   /** Daftar section key yang sudah completed */
@@ -369,6 +371,7 @@ function ChatInput({
           placeholder="Ketik pertanyaan kamu..."
           className="placeholder:text-white/75"
           rows={1}
+          maxLength={4000}
           disabled={isLoading}
           style={{
             flex: 1,
@@ -795,6 +798,7 @@ export default function Chatbot({
   otherPanelOpen,
   selectionContext,
   onClearContext,
+  pageRootRef,
   activeSection,
   completedSections,
   materiSlug,
@@ -856,12 +860,12 @@ export default function Chatbot({
 
       // Streaming message ID dibuat saat chunk pertama tiba
       let streamingMsgId: string | null = null;
+      let rateLimited = false;
 
       try {
         const body: Record<string, unknown> = {
           question,
           conversation_id: conversationIdRef.current,
-          stream: true, // ← minta SSE
         };
 
         if (selectionContext) {
@@ -879,11 +883,20 @@ export default function Chatbot({
         if (materiSlug) {
           body.materiSlug = materiSlug;
         }
+        const pageText = pageRootRef?.current ? extractVisibleText(pageRootRef.current) : "";
+        if (pageText) {
+          body.pageText = pageText;
+        }
 
-        // Sliding window: kirim history 5 percakapan terakhir
+        // Sliding window: 10 pesan terakhir + pesan user terpanjang sebelumnya. Yang terpanjang
+        // biasanya soal yang ditempel siswa; tanpa ini Kombi lupa soalnya di percakapan panjang.
         const allMessages = messagesRef.current;
         const conversationMsgs = allMessages.filter((m) => !m.id.endsWith("-ai-init"));
-        const recent = conversationMsgs.slice(-5);
+        const recent = conversationMsgs.slice(-10);
+        const olderUserMsgs = conversationMsgs.slice(0, -10).filter((m) => m.type === "user");
+        if (olderUserMsgs.length > 0) {
+          recent.unshift(olderUserMsgs.reduce((a, b) => (b.text.length > a.text.length ? b : a)));
+        }
         if (recent.length > 0) {
           body.history = recent.map((m) => ({
             role: m.type === "user" ? "user" : "assistant",
@@ -898,6 +911,7 @@ export default function Chatbot({
         });
 
         if (!res.ok || !res.body) {
+          rateLimited = res.status === 429;
           throw new Error(`API error: ${res.status}`);
         }
 
@@ -975,7 +989,9 @@ export default function Chatbot({
           {
             id: `${Date.now()}-ai`,
             type: "ai",
-            text: "Maaf, Kombi lagi ada kendala nih. Coba tanyakan lagi ya!",
+            text: rateLimited
+              ? "Kamu sudah banyak bertanya barusan. Tunggu beberapa menit, lalu tanya Kombi lagi ya!"
+              : "Maaf, Kombi lagi ada kendala nih. Coba tanyakan lagi ya!",
           },
         ]);
       } finally {
@@ -983,7 +999,7 @@ export default function Chatbot({
         setIsLoading(false);
       }
     },
-    [selectionContext, activeSection, completedSections, materiSlug]
+    [selectionContext, pageRootRef, activeSection, completedSections, materiSlug]
   );
 
   const handleSend = useCallback(() => {

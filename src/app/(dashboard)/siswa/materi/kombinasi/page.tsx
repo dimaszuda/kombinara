@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import KombinasiContent from "@/components/materi/sections/kombinasi/Kombinasi";
 import ChatbotShell from "@/components/materi/ChatbotShell";
 import SelectionToolbar from "@/components/materi/SelectionToolbar";
@@ -82,6 +82,18 @@ export default function KombinasiPage() {
     return () => { cancelled = true; };
   }, []);
 
+  // ── activeKey & completedKeys untuk TOC + konteks Kombi (indeks UI: 5 = Permutasi vs Kombinasi, read-only) ──
+  const { completedKeys, activeKey } = useMemo(() => {
+    const cs = completedSections;
+    const keys = new Set<string>();
+    [0, 1, 2, 3, 4].forEach((i) => { if (cs[i]) keys.add(`kombinasi-${i + 1}`); });
+    if (cs[6]) { keys.add("kombinasi-6"); keys.add("kombinasi-7"); keys.add("kombinasi"); }
+
+    const firstOpen = [0, 1, 2, 3, 4].find((i) => !cs[i]);
+    const active = firstOpen !== undefined ? `kombinasi-${firstOpen + 1}` : cs[6] ? null : "kombinasi-7";
+    return { completedKeys: keys, activeKey: active };
+  }, [completedSections]);
+
   const pageContent = (
     <div ref={contentRef} style={{ padding: "32px 12px 80px", margin: "0 auto" }}>
       <SelectionToolbar contentRef={contentRef} />
@@ -95,8 +107,8 @@ export default function KombinasiPage() {
 
   return (
     <ChatbotShell
-      activeKey="kombinasi-1"
-      completedKeys={new Set()}
+      activeKey={activeKey}
+      completedKeys={completedKeys}
       tocSections={KOMBINASI_TOC}
       materiSlug="kombinasi"
     >

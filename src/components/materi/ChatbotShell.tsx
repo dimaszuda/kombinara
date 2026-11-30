@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Chatbot from "@/components/materi/Chatbot";
 import TableContent, { type TocSection } from "./TableContent";
 import { ChatContext } from "./ChatContext";
@@ -30,6 +30,7 @@ export default function ChatbotShell({
 }: ChatbotShellProps) {
   const [activePanel, setActivePanel] = useState<PanelKind>(null);
   const [selectionContext, setSelectionContext] = useState<SelectionContext | null>(null);
+  const pageRootRef = useRef<HTMLDivElement>(null);
 
   const askAIWithContext = useCallback((ctx: SelectionContext) => {
     setSelectionContext(ctx);
@@ -49,7 +50,10 @@ export default function ChatbotShell({
 
   return (
     <ChatContext.Provider value={{ askAIWithContext }}>
-      {children}
+      {/* display: contents → wrapper tidak mengubah layout, cuma jadi akar untuk membaca teks halaman */}
+      <div ref={pageRootRef} style={{ display: "contents" }}>
+        {children}
+      </div>
       <Chatbot
         isOpen={activePanel === "chatbot"}
         onOpen={handleChatbotOpen}
@@ -57,6 +61,7 @@ export default function ChatbotShell({
         otherPanelOpen={activePanel !== null && activePanel !== "chatbot"}
         selectionContext={selectionContext}
         onClearContext={() => setSelectionContext(null)}
+        pageRootRef={pageRootRef}
         activeSection={activeKey}
         completedSections={[...completedKeys]}
         materiSlug={materiSlug}
