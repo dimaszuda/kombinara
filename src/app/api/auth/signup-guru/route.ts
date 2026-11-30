@@ -17,10 +17,15 @@ import { prisma } from "@/lib/prisma/client";
 import { logger, maskEmail } from "@/lib/logger";
 import { sendAlert } from "@/lib/alerts";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { rateLimit } from "@/lib/redis/rate-limit";
 
 const REQUIRED_FIELDS = ["nama", "email", "password", "teacherCode"] as const;
 
 export async function POST(request: NextRequest) {
+  // Kode guru diisi manual per sekolah (bisa pendek), jadi dibatasi ketat.
+  const limited = await rateLimit(request, "signup-guru", 10, 900);
+  if (limited) return limited;
+
   const body = await request.json().catch(() => null);
   if (!body) {
     return NextResponse.json({ error: "Request tidak valid" }, { status: 400 });

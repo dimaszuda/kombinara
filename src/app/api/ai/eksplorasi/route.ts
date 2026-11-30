@@ -16,9 +16,13 @@ export const runtime = "edge";
 
 import { EskplorasiPrompt, AnswerClassificationPrompt } from "@/lib/ai/client";
 import { EKSPLORASI_GROUND_TRUTH } from "@/lib/ai/ground-truths";
+import { requireUser } from "@/lib/auth/user";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireUser();
+    if ("error" in auth) return auth.error;
+
     const body = await req.json().catch(() => null);
 
     if (!body || typeof body.soal !== "string" || typeof body.jawaban !== "string" || typeof body.alasan !== "string") {

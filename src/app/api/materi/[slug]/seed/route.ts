@@ -15,7 +15,7 @@
 
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma/client";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { seedStudentSectionStatus, seedPermutasiSectionStatus, seedKombinasiSectionStatus } from "@/lib/data/student-section-status";
 
 /** Slugs that trigger Kaidah Pencacahan seeding. */
@@ -36,33 +36,19 @@ export async function GET(
   const { slug } = params;
 
   // ── Auth (dijalankan dulu sebelum seeding apapun) ────────────────
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const student = await prisma.student.findUnique({
-    where: { userId: user.id },
-    select: { id: true },
-  });
-
-  if (!student) {
-    return NextResponse.json({ error: "Student not found" }, { status: 404 });
-  }
+  const auth = await requireSiswa();
+  if ("error" in auth) return auth.error;
+  const { studentId } = auth;
 
   // ── Handle permutasi seeding ─────────────────────────────────────
   if (PERMUTASI_SLUGS.has(slug)) {
-    const result = await seedPermutasiSectionStatus(student.id);
+    const result = await seedPermutasiSectionStatus(studentId);
     return NextResponse.json(result);
   }
 
   // ── Handle kombinasi seeding ─────────────────────────────────────
   if (KOMBINASI_SLUGS.has(slug)) {
-    const result = await seedKombinasiSectionStatus(student.id);
+    const result = await seedKombinasiSectionStatus(studentId);
     return NextResponse.json(result);
   }
 
@@ -72,7 +58,7 @@ export async function GET(
   }
 
   // ── Seed for kaidah-pencacahan / faktorial ───────────────────────
-  const result = await seedStudentSectionStatus(student.id, supabase);
+  const result = await seedStudentSectionStatus(studentId, await createSupabaseServerClient());
 
   return NextResponse.json(result);
 }

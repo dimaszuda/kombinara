@@ -17,10 +17,15 @@ import { logger, maskEmail } from "@/lib/logger";
 import { sendAlert } from "@/lib/alerts";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { findClassByJoinCode, isStudentNumberTaken } from "@/lib/data/classes";
+import { rateLimit } from "@/lib/redis/rate-limit";
 
 const REQUIRED_FIELDS = ["email", "password", "nama", "nomorAbsen", "gender", "classCode"] as const;
 
 export async function POST(request: NextRequest) {
+  // Longgar: satu kelas sering mendaftar bersamaan dari satu IP (WiFi sekolah).
+  const limited = await rateLimit(request, "signup", 100, 600);
+  if (limited) return limited;
+
   const body = await request.json().catch(() => null);
   if (!body) {
     return NextResponse.json({ error: "Request tidak valid" }, { status: 400 });

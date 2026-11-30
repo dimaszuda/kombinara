@@ -14,28 +14,10 @@
  */
 
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-async function getStudentId() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-
-  const student = await prisma.student.findUnique({
-    where: { userId: user.id },
-    select: { id: true },
-  });
-
-  if (!student) return { error: NextResponse.json({ error: "Student not found" }, { status: 404 }) };
-
-  return { studentId: student.id };
-}
 
 async function getModuleId(slug: string) {
   const mod = await prisma.module.findUnique({
@@ -52,7 +34,7 @@ const VALID_STATUSES = ["submitted", "timed_out"];
 
 export async function POST(req: Request) {
   try {
-    const authResult = await getStudentId();
+    const authResult = await requireSiswa();
     if ("error" in authResult) return authResult.error;
     const { studentId } = authResult;
 
@@ -105,7 +87,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const authResult = await getStudentId();
+    const authResult = await requireSiswa();
     if ("error" in authResult) return authResult.error;
     const { studentId } = authResult;
 

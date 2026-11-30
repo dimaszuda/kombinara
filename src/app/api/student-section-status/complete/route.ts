@@ -14,7 +14,7 @@
  * but both call the same shared function for the actual DB update.
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { completeSectionAndUnlockNext } from "@/lib/data/student-section-status";
 
@@ -22,23 +22,9 @@ const ALLOWED_SECTIONS = ["penjelasan_konsep", "mengapa_corner"] as const;
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     const body = await req.json().catch(() => null);
 
@@ -64,7 +50,7 @@ export async function POST(req: Request) {
 
     // Execute in its own transaction -- no answer insert to bundle with.
     await prisma.$transaction(async (tx) => {
-      await completeSectionAndUnlockNext(student.id, concept_id, section, tx);
+      await completeSectionAndUnlockNext(studentId, concept_id, section, tx);
     });
 
     return NextResponse.json({ success: true });

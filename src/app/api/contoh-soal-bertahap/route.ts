@@ -17,7 +17,7 @@
  * single transaction.
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { toGMT7SQL } from "@/lib/date";
 import { completeSectionAndUnlockNext, isLastQuestionInSection } from "@/lib/data/student-section-status";
@@ -32,23 +32,9 @@ const VALID_DIFFICULTIES = ["mudah", "sedang", "hots"] as const;
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     const body = await req.json().catch(() => null);
 
@@ -82,7 +68,7 @@ export async function POST(req: Request) {
         INSERT INTO contoh_soal_bertahap_attempts
           (student_id, concept_id, question_key, difficulty_level, order_index, attempt_number, answer, is_correct, submitted_at)
         VALUES (
-          ${student.id},
+          ${studentId},
           ${concept_id},
           ${question_key},
           ${difficulty_level},
@@ -90,7 +76,7 @@ export async function POST(req: Request) {
           (
             SELECT COALESCE(MAX(attempt_number), 0) + 1
             FROM contoh_soal_bertahap_attempts
-            WHERE student_id = ${student.id}
+            WHERE student_id = ${studentId}
               AND question_key = ${question_key}
           ),
           ${JSON.stringify(answer)}::jsonb,
@@ -106,7 +92,7 @@ export async function POST(req: Request) {
         isLastQuestionInSection(concept_id, "contoh_soal", question_key)
       ) {
         await completeSectionAndUnlockNext(
-          student.id,
+          studentId,
           concept_id,
           "contoh_soal",
           tx

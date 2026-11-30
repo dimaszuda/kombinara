@@ -23,7 +23,7 @@
  *       it is returned as a separate aggregate from aktivitas_siswa_entries.
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { getAktivitasSiswaStatus } from "@/lib/data/student-section-status";
 
@@ -31,30 +31,16 @@ const CONCEPT_ID = "kaidah_perkalian";
 
 export async function GET() {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // Run both queries in parallel (via Promise.all)
     const [sectionRows, aktivitasStatus] = await Promise.all([
       // Query 1: student_section_status for this concept
       prisma.studentSectionStatus.findMany({
         where: {
-          studentId: student.id,
+          studentId,
           conceptId: CONCEPT_ID,
         },
         select: {
@@ -64,7 +50,7 @@ export async function GET() {
       }),
 
       // Query 2: aktivitas_siswa_entries aggregate
-      getAktivitasSiswaStatus(prisma, student.id, CONCEPT_ID),
+      getAktivitasSiswaStatus(prisma, studentId, CONCEPT_ID),
     ]);
 
     // Build map: section -> status

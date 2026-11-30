@@ -14,7 +14,7 @@
 import { NextResponse } from "next/server";
 import { gradeAnswers, type StudentAnswers } from "@/lib/data/asesmen-diagnostik";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma/client";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { toGMT7ISO } from "@/lib/date";
 
 export async function POST(req: Request) {
@@ -30,24 +30,9 @@ export async function POST(req: Request) {
     }
 
     // ── 2. Autentikasi ─────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // ── 3. Ambil student_id ────────────────────────────────────
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── 4. Normalisasi jawaban ─────────────────────────────────
     const answers: StudentAnswers = {};
@@ -67,7 +52,7 @@ export async function POST(req: Request) {
     const attemptId: number | null =
       typeof body.attempt_id === "number" ? body.attempt_id : null;
 
-    persistAttempt(supabase, student.id, attemptId, answers, result).catch((err) => {
+    persistAttempt(await createSupabaseServerClient(), studentId, attemptId, answers, result).catch((err) => {
       console.error("[asesmen-diagnostik] failed to persist attempt:", err);
     });
 

@@ -19,7 +19,7 @@
  * }
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 
 // ─── Gate Configuration (hardcoded -- see BATASAN) ─────────────────────────
@@ -44,23 +44,9 @@ const SUPPORTED_CONCEPT_IDS = GATE_RULES.map((r) => r.conceptId);
 export async function GET(req: Request) {
   try {
     // ── Auth ────────────────────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── Validate concept_id query param ─────────────────────────────
     const { searchParams } = new URL(req.url);
@@ -89,7 +75,7 @@ export async function GET(req: Request) {
     const row = await prisma.studentSectionStatus.findUnique({
       where: {
         studentId_conceptId_section: {
-          studentId: student.id,
+          studentId,
           conceptId: rule.conceptId,
           section: rule.requiredSection,
         },

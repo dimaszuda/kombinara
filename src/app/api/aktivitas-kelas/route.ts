@@ -16,25 +16,19 @@
  */
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/auth/user";
 import { prisma } from "@/lib/prisma/client";
 
 const MODULE_SLUG = "kaidah-pencacahan";
 
 export async function GET() {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireUser();
+    if ("error" in auth) return auth.error;
 
     // Get student with class info
     const student = await prisma.student.findUnique({
-      where: { userId: user.id },
+      where: { userId: auth.user.id },
       select: {
         id: true,
         classId: true,

@@ -25,7 +25,7 @@
  * }
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import {
   MATERI_SECTIONS,
@@ -66,21 +66,9 @@ function buildSectionKey(conceptId: string, section: string): string {
 export async function GET(req: Request) {
   try {
     // ── Auth ────────────────────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── Parse module_slug ───────────────────────────────────────────
     const { searchParams } = new URL(req.url);
@@ -99,7 +87,7 @@ export async function GET(req: Request) {
     // ── Section completion check ────────────────────────────────────
     const rows = await prisma.studentSectionStatus.findMany({
       where: {
-        studentId: student.id,
+        studentId,
         conceptId: { in: [...conceptIds] },
       },
       select: { conceptId: true, section: true, status: true },
@@ -151,7 +139,7 @@ export async function GET(req: Request) {
 
     // Query all submissions for this student+module
     const submissions = await prisma.asesmenFormatifSubmission.findMany({
-      where: { studentId: student.id, moduleId: mod.id },
+      where: { studentId, moduleId: mod.id },
       orderBy: { submittedAt: "asc" },
       select: { totalScore: true, perQuestionResults: true },
     });

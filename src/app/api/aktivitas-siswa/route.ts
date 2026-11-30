@@ -26,7 +26,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { EskplorasiPrompt } from "@/lib/ai/client";
 import { gmt7Now } from "@/lib/date";
@@ -65,26 +65,15 @@ export async function GET(req: Request) {
     }
 
     // Auth
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Get student_id
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── Lightweight existence check ──────────────────────────
     if (mode === "exists") {
       const count = await prisma.aktivitasSiswaEntry.count({
         where: {
-          studentId: student.id,
+          studentId,
           conceptId: concept_id,
           activityKey: activity_key,
         },
@@ -96,7 +85,7 @@ export async function GET(req: Request) {
     if (typeof question_key === "string" && question_key.trim()) {
       const entry = await prisma.aktivitasSiswaEntry.findFirst({
         where: {
-          studentId: student.id,
+          studentId,
           conceptId: concept_id,
           activityKey: activity_key,
           questionKey: question_key,
@@ -130,7 +119,7 @@ export async function GET(req: Request) {
     // Query existing entries
     const entries = await prisma.aktivitasSiswaEntry.findMany({
       where: {
-        studentId: student.id,
+        studentId,
         conceptId: concept_id,
         activityKey: activity_key,
       },
@@ -216,24 +205,9 @@ export async function POST(req: Request) {
     }
 
     // ── 2. Auth ────────────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // ── 3. Get student_id ──────────────────────────────────────
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── 4. Evaluation: rule_based override or LLM ──────────────
     let llmResult: { isCorrect: boolean; feedback: string };
@@ -259,7 +233,7 @@ export async function POST(req: Request) {
     // ── 5. Save to database ────────────────────────────────────
     await prisma.aktivitasSiswaEntry.create({
       data: {
-        studentId: student.id,
+        studentId,
         conceptId: concept_id,
         activityKey: activity_key,
         entryType: entry_type,
@@ -277,7 +251,7 @@ export async function POST(req: Request) {
     // If so, AND if kaidah_perkalian.contoh_soal is already completed,
     // unlock kaidah_perkalian.refleksi_mini.
     if (llmResult.isCorrect && concept_id === "kaidah_perkalian") {
-      void checkAndUnlockRefleksiMini(student.id).catch((err) => {
+      void checkAndUnlockRefleksiMini(studentId).catch((err) => {
         console.error("[aktivitas-siswa] checkAndUnlockRefleksiMini error:", err);
       });
     }

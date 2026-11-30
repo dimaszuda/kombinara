@@ -30,7 +30,7 @@
  *   *.refleksi_mini                              -> refleksi_mini
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 
 // ── Section-to-table question_key mapping ─────────────────────────
@@ -60,25 +60,9 @@ export async function GET(req: Request) {
     }
 
     // ── Auth ────────────────────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
-
-    const studentId = student.id;
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── Route to the correct query based on section ────────────────
     let entries: Array<{

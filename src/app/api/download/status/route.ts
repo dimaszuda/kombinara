@@ -29,26 +29,10 @@
  * }
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
-
-const SECTION_LABELS: Record<string, string> = {
-  apersepsi: "Apersepsi",
-  pemantik: "Pemantik",
-  refleksi_sebelum_mulai: "Refleksi Sebelum Mulai",
-  eksplorasi_kontekstual: "Eksplorasi Kontekstual",
-  aktivitas_deep_learning: "Aktivitas Deep Learning",
-  penjelasan_konsep: "Penjelasan Konsep",
-  contoh_soal: "Contoh Soal",
-  refleksi_mini: "Refleksi Mini",
-};
-
-const CONCEPT_LABELS: Record<string, string> = {
-  kaidah_penjumlahan: "Kaidah Penjumlahan",
-  kaidah_perkalian: "Kaidah Perkalian",
-};
 
 /** Explicit section requirements for Pendahuluan Modul.pdf */
 const PENDAHULUAN_REQUIREMENTS = [
@@ -94,14 +78,6 @@ function buildKey(conceptId: string, section: string): string {
   return `${conceptId}::${section}`;
 }
 
-function formatRequirement(r: { conceptId: string; section: string }) {
-  return {
-    conceptId: r.conceptId,
-    section: r.section,
-    label: `${CONCEPT_LABELS[r.conceptId] ?? r.conceptId}: ${SECTION_LABELS[r.section] ?? r.section}`,
-  };
-}
-
 interface ModulResult {
   key: string;
   name: string;
@@ -117,28 +93,14 @@ interface ModulResult {
 export async function GET() {
   try {
     // ── Auth ────────────────────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── Fetch semua student_section_status rows ─────────────────────
     const rows = await prisma.studentSectionStatus.findMany({
       where: {
-        studentId: student.id,
+        studentId,
         conceptId: { in: ALL_CONCEPT_IDS },
       },
       select: {
@@ -196,7 +158,7 @@ export async function GET() {
 
     // ── Cek asesmen_formatif submission ─────────────────────────────
     const submission = await prisma.asesmenFormatifSubmission.findFirst({
-      where: { studentId: student.id },
+      where: { studentId },
       select: { id: true },
     });
     const hasAsesmenFormatif = !!submission;

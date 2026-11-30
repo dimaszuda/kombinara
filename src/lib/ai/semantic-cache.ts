@@ -26,9 +26,9 @@ import { Index } from "@upstash/vector";
 // Types
 // ---------------------------------------------------------------------------
 
+// Teks pertanyaan siswa sengaja TIDAK disimpan: Upstash Vector tidak punya TTL dan cache dipakai bersama antarsiswa.
 interface CacheMetadata {
   cache_id: string;
-  question: string;
   lab: string;
   /** ISO timestamp kapan entry ini dibuat */
   created_at: string;
@@ -36,7 +36,6 @@ interface CacheMetadata {
 
 export interface CacheEntry {
   answer: string;
-  question: string;
   lab: string;
 }
 
@@ -66,7 +65,7 @@ export class SemanticCache {
 
   /**
    * @param threshold - Cosine similarity minimum (0–1) untuk cache hit
-   * @param ttl       - TTL Redis entry dalam detik (default 24 jam)
+   * @param ttl       - TTL Redis entry dalam detik (default 7 hari)
    */
   constructor(threshold: number = DEFAULT_THRESHOLD, ttl: number = DEFAULT_TTL) {
     this.threshold = threshold;
@@ -141,8 +140,9 @@ export class SemanticCache {
 
         const raw = await this.redis.get<CacheEntry>(this.redisKey(cacheId));
         if (!raw) {
-          // Vector entry ada tapi Redis sudah expired → treat as MISS
+          // Vector entry ada tapi Redis sudah expired → MISS, dan buang vector yatimnya
           console.log("[semantic-cache] ⚠️  Redis entry expired, treating as MISS");
+          void this.vectorIndex.delete([cacheId]).catch(() => {});
           return null;
         }
 
@@ -222,7 +222,7 @@ export class SemanticCache {
    */
   async set(question: string, lab: string, answer: string): Promise<string> {
     const cacheId = randomUUID();
-    const entry: CacheEntry = { answer, question, lab };
+    const entry: CacheEntry = { answer, lab };
 
     // Layer 1: exact-match — ditulis DULU, tanpa butuh embedding,
     // supaya tetap bisa dipakai kalau layanan embedding sedang error.
@@ -240,7 +240,6 @@ export class SemanticCache {
         vector,
         metadata: {
           cache_id: cacheId,
-          question,
           lab,
           created_at: new Date().toISOString(),
         } satisfies CacheMetadata,

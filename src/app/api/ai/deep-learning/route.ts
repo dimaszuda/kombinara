@@ -13,6 +13,7 @@ export const runtime = "edge";
 
 import { AnswerClassificationPrompt } from "@/lib/ai/client";
 import { DEEP_LEARNING_GROUND_TRUTH } from "@/lib/ai/ground-truths";
+import { requireUser } from "@/lib/auth/user";
 
 /** Auto-detect concept_id from soal description text */
 function detectConcept(soal: string): string | null {
@@ -23,6 +24,9 @@ function detectConcept(soal: string): string | null {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireUser();
+    if ("error" in auth) return auth.error;
+
     const body = await req.json().catch(() => null);
 
     if (

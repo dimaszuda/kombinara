@@ -11,42 +11,17 @@
  */
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma/client";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { toGMT7ISO } from "@/lib/date";
 
 const COOLDOWN_MINUTES = 2;
-
-// ─── Shared auth helper ────────────────────────────────────────────────────
-
-async function getStudentId(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>
-): Promise<{ studentId: number } | NextResponse> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const student = await prisma.student.findUnique({
-    where: { userId: user.id },
-    select: { id: true },
-  });
-
-  if (!student) {
-    return NextResponse.json({ error: "Student not found" }, { status: 404 });
-  }
-
-  return { studentId: student.id };
-}
 
 // ─── GET — ambil / buat attempt ──────────────────────────────────────────────
 
 export async function GET() {
   const supabaseServer = await createSupabaseServerClient();
-  const authResult = await getStudentId(supabaseServer);
-  if (authResult instanceof NextResponse) return authResult;
+  const authResult = await requireSiswa();
+  if ("error" in authResult) return authResult.error;
   const { studentId } = authResult;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = supabaseServer as any;
@@ -146,8 +121,8 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
   const supabaseServer = await createSupabaseServerClient();
-  const authResult = await getStudentId(supabaseServer);
-  if (authResult instanceof NextResponse) return authResult;
+  const authResult = await requireSiswa();
+  if ("error" in authResult) return authResult.error;
   const { studentId } = authResult;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = supabaseServer as any;

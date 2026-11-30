@@ -12,29 +12,15 @@
  */
 
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { toGMT7SQL } from "@/lib/date";
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     const body = await req.json().catch(() => null);
 
@@ -68,7 +54,7 @@ export async function POST(req: Request) {
     await prisma.$executeRaw`
       INSERT INTO asesmen_diri_submissions (student_id, checklist, submitted_at)
       VALUES (
-        ${student.id},
+        ${studentId},
         ${JSON.stringify(checklist)}::jsonb,
         ${toGMT7SQL()}::timestamptz
       )

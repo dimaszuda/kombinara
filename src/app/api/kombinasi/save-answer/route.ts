@@ -21,13 +21,10 @@
  */
 
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { toGMT7SQL } from "@/lib/date";
-import {
-  completeSectionAndUnlockNext,
-  isLastQuestionInSection,
-} from "@/lib/data/student-section-status";
+import { completeSectionAndUnlockNext } from "@/lib/data/student-section-status";
 import { AnswerClassificationPrompt } from "@/lib/ai/client";
 import { KOMBINASI_AI_GROUND_TRUTH } from "@/lib/ai/ground-truths";
 
@@ -151,12 +148,6 @@ function checkContohSoal(questionKey: string, answer: unknown): { isCorrect: boo
 // AI Feedback Helpers
 // ═══════════════════════════════════════════════════════════════
 
-const AI_FEEDBACK_QUESTIONS = new Set([
-  "c3_reason",       // Contoh 3: "Kenapa dikali? Bukan ditambah?"
-  "mengapa_dikali_ditambah",  // Mengapa Corner
-  "refleksi_1", "refleksi_2", "refleksi_3", "refleksi_4",  // Refleksi Mini
-]);
-
 function needsAiFeedback(section: string, questionKey: string): boolean {
   // All refleksi_mini questions use AI
   if (section === "refleksi_mini") return true;
@@ -195,23 +186,9 @@ async function getAiFeedback(
 export async function POST(req: Request) {
   try {
     // ── Auth ──────────────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── Parse body ────────────────────────────────────────────
     const body = await req.json().catch(() => null);
@@ -243,7 +220,7 @@ export async function POST(req: Request) {
 
     // ── Handle "complete" action for read-only sections ────────
     if (action === "complete") {
-      await completeSectionAndUnlockNext(student.id, CONCEPT_ID, section);
+      await completeSectionAndUnlockNext(studentId, CONCEPT_ID, section);
       return NextResponse.json({ isCorrect: true, feedback: null });
     }
 
@@ -304,7 +281,7 @@ export async function POST(req: Request) {
             `INSERT INTO eksplorasi_kontekstual (student_id, concept_id, question_key, answer, feedback, is_correct, created_at)
              VALUES ($1, $2::concept_type, $3, $4::jsonb, $5, $6, $7::timestamptz)
              ON CONFLICT DO NOTHING`,
-            student.id, CONCEPT_ID, questionKey, answerJsonb, feedback, isCorrect, now
+            studentId, CONCEPT_ID, questionKey, answerJsonb, feedback, isCorrect, now
           );
           break;
 
@@ -315,7 +292,7 @@ export async function POST(req: Request) {
             `INSERT INTO aktivitas_deep_learning (student_id, concept_id, answer, feedback, is_correct, created_at)
              VALUES ($1, $2::concept_type, $3::jsonb, $4, $5, $6::timestamptz)
              ON CONFLICT DO NOTHING`,
-            student.id, CONCEPT_ID, JSON.stringify(dlAnswer), feedback, isCorrect, now
+            studentId, CONCEPT_ID, JSON.stringify(dlAnswer), feedback, isCorrect, now
           );
           break;
 
@@ -326,7 +303,7 @@ export async function POST(req: Request) {
                (SELECT COALESCE(MAX(attempt_number), 0) + 1 FROM contoh_soal_bertahap_attempts WHERE student_id = $1 AND question_key = $3),
                $4::jsonb, $5, $6::timestamptz)
              RETURNING attempt_number`,
-            student.id, CONCEPT_ID, questionKey, answerJsonb, isCorrect, now
+            studentId, CONCEPT_ID, questionKey, answerJsonb, isCorrect, now
           );
           break;
 
@@ -336,7 +313,7 @@ export async function POST(req: Request) {
             `INSERT INTO refleksi_mini (student_id, concept_id, question_key, answer, feedback, is_correct, created_at)
              VALUES ($1, $2::concept_type, $3, $4, $5, $6, $7::timestamptz)
              ON CONFLICT DO NOTHING`,
-            student.id, CONCEPT_ID, questionKey, answerText, feedback, isCorrect, now
+            studentId, CONCEPT_ID, questionKey, answerText, feedback, isCorrect, now
           );
           break;
 
@@ -345,14 +322,14 @@ export async function POST(req: Request) {
             `INSERT INTO refleksi_mini (student_id, concept_id, question_key, answer, feedback, is_correct, created_at)
              VALUES ($1, $2::concept_type, $3, $4, $5, $6, $7::timestamptz)
              ON CONFLICT DO NOTHING`,
-            student.id, CONCEPT_ID, questionKey, answerText, feedback, isCorrect, now
+            studentId, CONCEPT_ID, questionKey, answerText, feedback, isCorrect, now
           );
           break;
       }
 
       // ── Trigger 1: Section completion if last question is correct ──
       if (isCorrect && isFinalInSection) {
-        await completeSectionAndUnlockNext(student.id, CONCEPT_ID, section, tx);
+        await completeSectionAndUnlockNext(studentId, CONCEPT_ID, section, tx);
       }
     });
 

@@ -21,7 +21,7 @@
  */
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma/client";
+import { requireSiswa } from "@/lib/auth/siswa";
 
 const COOLDOWN_MINUTES = 1;
 
@@ -53,23 +53,9 @@ interface DiagnosticAnswer {
 export async function GET() {
   const supabaseServer = await createSupabaseServerClient();
 
-  // Auth
-  const {
-    data: { user },
-  } = await supabaseServer.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const student = await prisma.student.findUnique({
-    where: { userId: user.id },
-    select: { id: true },
-  });
-
-  if (!student) {
-    return NextResponse.json({ error: "Student not found" }, { status: 404 });
-  }
+  const auth = await requireSiswa();
+  if ("error" in auth) return auth.error;
+  const { studentId } = auth;
 
   // ── Cek apakah pernah lulus ──────────────────────────────────────────
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,7 +63,7 @@ export async function GET() {
   const { data: passedAttempt } = await supabase
     .from("diagnostic_attempts")
     .select("attempt_id, total_score, correct_count, submitted_at")
-    .eq("student_id", student.id)
+    .eq("student_id", studentId)
     .eq("status", "passed")
     .order("submitted_at", { ascending: false })
     .limit(1)
@@ -110,7 +96,7 @@ export async function GET() {
   const { data: lastAttempt } = await supabase
     .from("diagnostic_attempts")
     .select("*")
-    .eq("student_id", student.id)
+    .eq("student_id", studentId)
     .order("attempt_id", { ascending: false })
     .limit(1)
     .maybeSingle();

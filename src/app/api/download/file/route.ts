@@ -16,6 +16,7 @@
  */
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -88,28 +89,14 @@ export async function GET(req: Request) {
     }
 
     // ── Auth ────────────────────────────────────────────────────────
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // ── Fetch section statuses ──────────────────────────────────────
     const rows = await prisma.studentSectionStatus.findMany({
       where: {
-        studentId: student.id,
+        studentId,
         conceptId: { in: ALL_CONCEPT_IDS },
       },
       select: {
@@ -137,7 +124,7 @@ export async function GET(req: Request) {
         (r) => statusMap.get(buildKey(r.conceptId, r.section)) !== "completed"
       );
       const submission = await prisma.asesmenFormatifSubmission.findFirst({
-        where: { studentId: student.id },
+        where: { studentId },
         select: { id: true },
       });
       isBlocked = missing.length > 0 || !submission;
@@ -163,7 +150,7 @@ export async function GET(req: Request) {
           (r) => statusMap.get(buildKey(r.conceptId, r.section)) !== "completed"
         );
         const submission = await prisma.asesmenFormatifSubmission.findFirst({
-          where: { studentId: student.id },
+          where: { studentId },
           select: { id: true },
         });
         isBlocked = missing.length > 0 || !submission;
@@ -193,6 +180,7 @@ export async function GET(req: Request) {
 
     // ── Generate signed URL ─────────────────────────────────────────
     const filePath = FILE_PATHS[fileKey];
+    const supabase = await createSupabaseServerClient();
     const { data, error: storageError } = await supabase.storage
       .from("E-Modul Kombinatorika")
       .createSignedUrl(filePath, SIGNED_URL_EXPIRY);

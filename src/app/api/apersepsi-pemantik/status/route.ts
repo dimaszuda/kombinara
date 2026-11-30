@@ -17,7 +17,7 @@
  *   refleksi_sebelum_mulai  → steps 6-7 (refleksi_sebelum_mulai_1, refleksi_sebelum_mulai_2)
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 
 const CONCEPT_ID = "kaidah_penjumlahan";
@@ -28,28 +28,14 @@ const SECTION_KEYS = ["apersepsi", "pemantik", "refleksi_sebelum_mulai"] as cons
 
 export async function GET() {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     // Query student_section_status ONLY — no answer tables
     const rows = await prisma.studentSectionStatus.findMany({
       where: {
-        studentId: student.id,
+        studentId,
         conceptId: CONCEPT_ID,
         section: { in: [...SECTION_KEYS] },
       },

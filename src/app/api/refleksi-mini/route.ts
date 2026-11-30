@@ -22,7 +22,7 @@
  * single transaction.
  */
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { toGMT7SQL } from "@/lib/date";
 import { AnswerClassificationPrompt } from "@/lib/ai/client";
@@ -41,23 +41,9 @@ const VALID_CONCEPTS = [
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     const body = await req.json().catch(() => null);
 
@@ -140,7 +126,7 @@ export async function POST(req: Request) {
           tx.$executeRaw`
             INSERT INTO refleksi_mini (student_id, concept_id, question_key, answer, feedback, is_correct, created_at)
             VALUES (
-              ${student.id},
+              ${studentId},
               ${concept_id},
               ${row.question_key},
               ${row.answer},
@@ -165,7 +151,7 @@ export async function POST(req: Request) {
         const correctCountResult = await tx.$queryRaw<[{ count: bigint }]>`
           SELECT COUNT(DISTINCT question_key) as count
           FROM refleksi_mini
-          WHERE student_id = ${student.id}
+          WHERE student_id = ${studentId}
             AND concept_id = ${concept_id}
             AND question_key = ANY(${requiredKeys}::text[])
             AND is_correct = true
@@ -175,7 +161,7 @@ export async function POST(req: Request) {
 
         if (correctCount >= requiredKeys.length) {
           await completeSectionAndUnlockNext(
-            student.id,
+            studentId,
             concept_id,
             "refleksi_mini",
             tx

@@ -20,30 +20,16 @@
  */
 
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSiswa } from "@/lib/auth/siswa";
 import { prisma } from "@/lib/prisma/client";
 import { toGMT7SQL } from "@/lib/date";
 import { TantanganPrompt } from "@/lib/ai/client";
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const student = await prisma.student.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-
-    if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
-    }
+    const auth = await requireSiswa();
+    if ("error" in auth) return auth.error;
+    const { studentId } = auth;
 
     const body = await req.json().catch(() => null);
 
@@ -86,7 +72,7 @@ export async function POST(req: Request) {
     await prisma.$executeRaw`
       INSERT INTO tantangan_submissions (student_id, question_number, question_text, jawaban, is_correct, feedback, submitted_at)
       VALUES (
-        ${student.id},
+        ${studentId},
         ${question_number},
         ${question_text},
         ${jawaban},

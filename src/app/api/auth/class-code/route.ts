@@ -12,8 +12,13 @@
  */
 import { NextResponse } from "next/server";
 import { findClassByJoinCode } from "@/lib/data/classes";
+import { rateLimit } from "@/lib/redis/rate-limit";
 
 export async function POST(req: Request) {
+  // Longgar: satu kelas sering cek kode bersamaan dari satu IP (WiFi sekolah).
+  const limited = await rateLimit(req, "class-code", 200, 600);
+  if (limited) return limited;
+
   const body = await req.json().catch(() => null);
   const cls = await findClassByJoinCode(body?.code);
 
