@@ -4,7 +4,7 @@
  * GET /api/asesmen-diagnostik/status
  *   → Mengembalikan status diagnostik siswa saat ini:
  *     - Apakah sudah pernah lulus?
- *     - Hasil terakhir (skor, detail per nomor)
+ *     - Hasil terakhir (skor; lastQuestions selalu null: detail per nomor tidak disimpan di DB)
  *     - Status cooldown untuk retry (COOLDOWN_MINUTES setelah gagal)
  *
  * Response:
@@ -38,15 +38,6 @@ interface DiagnosticAttempt {
   draft_answers: Record<string, string> | null;
 }
 
-interface DiagnosticAnswer {
-  attempt_id: number;
-  question_id: number;
-  graded_result: {
-    correct: boolean;
-    details: { subIndex: number; correct: boolean }[];
-  } | null;
-}
-
 // ─── GET ────────────────────────────────────────────────────────────────────
 
 export async function GET() {
@@ -76,15 +67,12 @@ export async function GET() {
       submitted_at: string;
     };
 
-    // Ambil detail per-nomor dari diagnostic_answers
-    const questions = await getQuestionDetails(supabase, pa.attempt_id);
-
     return NextResponse.json({
       status: "passed",
       lastScore: pa.total_score,
       lastCorrectCount: pa.correct_count,
       lastTotalQuestions: 10,
-      lastQuestions: questions,
+      lastQuestions: null,
       lastSubmittedAt: pa.submitted_at,
       cooldownEndsAt: null,
       cooldownRemainingSeconds: null,
@@ -145,15 +133,12 @@ export async function GET() {
         ? Math.ceil((cooldownEnd.getTime() - now.getTime()) / 1000)
         : null;
 
-    // Ambil detail per-nomor
-    const questions = await getQuestionDetails(supabase, attempt.attempt_id);
-
     return NextResponse.json({
       status: "failed",
       lastScore: attempt.total_score,
       lastCorrectCount: attempt.correct_count,
       lastTotalQuestions: 10,
-      lastQuestions: questions,
+      lastQuestions: null,
       lastSubmittedAt: lastFailedAt,
       cooldownEndsAt,
       cooldownRemainingSeconds: remainingSeconds,
@@ -173,49 +158,3 @@ export async function GET() {
   });
 }
 
-// ─── Helper: ambil detail per-nomor dari diagnostic_answers ─────────────────
-
-async function getQuestionDetails(
-  _supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  attemptId: number
-): Promise<{ number: number; correct: boolean }[] | null> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = _supabase as any;
-  try {
-    const { data: answers } = await supabase
-      .from("diagnostic_answers")
-      .select("question_id, graded_result")
-      .eq("attempt_id", attemptId);
-
-    if (!answers || answers.length === 0) return null;
-
-    // Ambil question_number dari diagnostic_questions
-    const questionIds = (answers as DiagnosticAnswer[]).map((a) => a.question_id);
-    const { data: questions } = await supabase
-      .from("diagnostic_questions")
-      .select("question_id, question_number")
-      .in("question_id", questionIds);
-
-    if (!questions) return null;
-
-    const questionMap = new Map<number, number>(
-      (questions as { question_id: number; question_number: number }[]).map(
-        (q) => [q.question_id, q.question_number]
-      )
-    );
-
-    return (answers as DiagnosticAnswer[])
-      .map((a) => {
-        const number = questionMap.get(a.question_id);
-        if (number === undefined) return null;
-        return {
-          number,
-          correct: a.graded_result?.correct ?? false,
-        };
-      })
-      .filter((q): q is { number: number; correct: boolean } => q !== null)
-      .sort((a, b) => a.number - b.number);
-  } catch {
-    return null;
-  }
-}

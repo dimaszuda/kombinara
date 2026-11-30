@@ -143,7 +143,7 @@ export async function getDiagnosticScoreDistribution(
  *       ROUND(EXTRACT(EPOCH FROM (submitted_at - started_at)) / 60.0, 2) AS durasi_menit
  *     FROM public.diagnostic_attempts
  *     WHERE submitted_at IS NOT NULL AND total_score IS NOT NULL
- *       AND student_id NOT IN (10, 27, 29, 76)
+ *       -- + filter kelas (classFilterSql) dan siswaOnlySql
  *     ORDER BY durasi_menit DESC
  *   )
  *   SELECT total_score, passed, durasi_menit

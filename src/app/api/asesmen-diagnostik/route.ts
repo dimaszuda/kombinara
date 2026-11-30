@@ -9,8 +9,9 @@
  * 1. Autentikasi user via Supabase session
  * 2. Ambil student_id dari tabel students
  * 3. Grade jawaban
- * 4. Simpan ke diagnostic_attempts + diagnostic_answers (ditunggu: jika gagal → 500, siswa diminta kirim ulang;
- *    hasil lulus yang tidak tercatat membuat materi tetap terkunci)
+ * 4. Simpan ke diagnostic_attempts: skor + jawaban mentah di draft_answers (ditunggu: jika gagal → 500, siswa
+ *    diminta kirim ulang; hasil lulus yang tidak tercatat membuat materi tetap terkunci).
+ *    Tabel diagnostic_questions/diagnostic_answers TIDAK ada di DB, jadi detail per nomor tidak disimpan.
  *
  * Response juga membawa cooldownRemainingSeconds (null jika lulus) agar timer UI = aturan server.
  */
@@ -139,54 +140,5 @@ async function persistAttempt(
       throw new Error(`Insert attempt failed: ${error?.message}`);
     }
 
-    finalAttemptId = (newAttempt as { attempt_id: number }).attempt_id;
-  }
-
-  // 6c. Ambil question_id dari diagnostic_questions
-  const { data: questions, error: qError } = await supabase
-    .from("diagnostic_questions")
-    .select("question_id, question_number");
-
-  if (qError || !questions) {
-    throw new Error(`Failed to fetch diagnostic_questions: ${qError?.message}`);
-  }
-
-  const questionIdMap = new Map<number, number>(
-    (questions as { question_id: number; question_number: number }[]).map(
-      (q) => [q.question_number, q.question_id]
-    )
-  );
-
-  // 6d. Insert jawaban per soal
-  const answersToInsert = result.questions
-    .map((q) => {
-      const questionId = questionIdMap.get(q.number);
-      if (!questionId) return null;
-
-      // Kumpulkan semua sub-jawaban untuk nomor ini
-      const rawAnswer: Record<string, string> = {};
-      for (let i = 0; i <= 5; i++) {
-        const key = `${q.number}-${i}`;
-        if (answers[key] !== undefined) rawAnswer[key] = answers[key];
-      }
-
-      return {
-        attempt_id: finalAttemptId,
-        question_id: questionId,
-        raw_answer: rawAnswer,
-        graded_result: { correct: q.correct, details: q.details },
-        score: q.correct ? 10 : 0,
-      };
-    })
-    .filter(Boolean);
-
-  if (answersToInsert.length > 0) {
-    const { error: answerError } = await supabase
-      .from("diagnostic_answers")
-      .insert(answersToInsert);
-
-    if (answerError) {
-      throw new Error(`Insert answers failed: ${answerError.message}`);
-    }
   }
 }
