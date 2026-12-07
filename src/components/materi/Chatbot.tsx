@@ -816,25 +816,26 @@ export default function Chatbot({
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
 
-  // Conversation ID — UUID untuk mengelompokkan sesi percakapan di DB
-  // Digenerate ulang setiap kali panel dibuka (percakapan baru).
+  // Conversation ID — UUID untuk mengelompokkan sesi percakapan di DB.
+  // Digenerate ulang saat New Chat, atau saat dibuka dari highlight dan belum ada riwayat.
   const conversationIdRef = useRef(crypto.randomUUID());
 
   // ── Ketika selectionContext tersedia (dibuka dari highlight) ─────────────
   useEffect(() => {
-    if (isOpen && selectionContext) {
-      // Percakapan baru — generate conversation ID baru
-      conversationIdRef.current = crypto.randomUUID();
-      // Tampilkan pesan AI awal yang mengajak siswa bertanya
-      setMessages([
-        {
-          id: `${Date.now()}-ai-init`,
-          type: "ai",
-          text: "Apa yang mau kamu tanyakan tentang ini?",
-        },
-      ]);
-      setInput("");
-    }
+    if (!isOpen || !selectionContext) return;
+    // Sudah ada riwayat: lanjutkan percakapan yang sama, cukup teks highlight-nya yang berganti.
+    // Baca lewat ref: kalau messages jadi dependency, effect ini ikut jalan di setiap pesan baru.
+    if (messagesRef.current.some((m) => !m.id.endsWith("-ai-init"))) return;
+    // Belum ada riwayat: percakapan baru + pesan AI awal yang mengajak siswa bertanya
+    conversationIdRef.current = crypto.randomUUID();
+    setMessages([
+      {
+        id: `${Date.now()}-ai-init`,
+        type: "ai",
+        text: "Apa yang mau kamu tanyakan tentang ini?",
+      },
+    ]);
+    setInput("");
   }, [isOpen, selectionContext]);
 
   // ── Reset percakapan (New Chat) ────────────────────────────────────────
