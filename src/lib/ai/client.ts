@@ -502,17 +502,33 @@ function buildChatMessages(
   ];
 }
 
+// ─── Routing model: pertanyaan hitungan → model reasoning ─────────────────
+/** Angka, operasi, faktorial, P(…)/C(…), minta hitung/cek, atau membantah jawaban. */
+const MATH_PATTERN =
+  /\d|[×÷*=+]|[nr)]\s*!|\b[PC]\s*\(|h?itung|berapa|\bc(h)?ec?k|periksa|\bbene?a?r\b|betul|sala+h|keliru|kurang tepat|\bkok\b|bukannya/i;
+
+/**
+ * Salah tebak ke rute hitungan cuma bikin lebih lambat; salah tebak sebaliknya bikin hitungan keliru,
+ * jadi pertanyaan lanjutan ("kenapa?") ikut rute hitungan kalau pertanyaan siswa sebelumnya hitungan.
+ */
+export function isMathQuestion(question: string, history: ChatMessage[]): boolean {
+  const lastUserMsg = history.findLast((m) => m.role === "user")?.content ?? "";
+  return MATH_PATTERN.test(question) || MATH_PATTERN.test(lastUserMsg);
+}
+
 // ─── Streaming chat (SSE) ─────────────────────────────────────────────────
 export async function* ChatPromptStream(
   question: string,
   ctx: ChatPromptContext
 ): AsyncGenerator<string> {
   const stream = await client.chat.completions.create({
-    model: "gpt-4o",
+    ...(isMathQuestion(question, ctx.history)
+      ? // Model reasoning menghitung di dalam tanpa menulis langkahnya (tidak membocorkan jawaban).
+        // Tidak menerima temperature/max_tokens; kuota token mencakup token reasoning.
+        { model: "gpt-5.4-mini", reasoning_effort: "low" as const, max_completion_tokens: 4000 }
+      : // Rendah: jawaban harus konsisten, bukan kreatif.
+        { model: "gpt-4o", temperature: 0.3, max_tokens: 600 }),
     messages: buildChatMessages(question, ctx),
-    // Rendah: jawaban hitungan harus konsisten, bukan kreatif.
-    temperature: 0.3,
-    max_tokens: 600,
     stream: true,
   });
 
