@@ -472,7 +472,7 @@ ${parts.join("\n")}
 
 Arti tanda: ✓ selesai, ▶ sedang dikerjakan, ○ terbuka tapi belum selesai.
 - Section yang TIDAK ada dalam daftar masih terkunci — jangan dibahas.
-- Untuk rangkuman, rangkum hanya section bertanda ✓ — jangan bocorkan isi section ▶ atau ○.`;
+- Untuk rangkuman, rangkum konsep section ✓ dan ▶ (boleh pakai teks di layar), tapi jangan isikan jawaban aktivitasnya.`;
 }
 
 // ─── Shared helper: build messages array ──────────────────────────────────

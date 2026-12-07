@@ -27,9 +27,22 @@ function collectTextNodes(root: Node): Text[] {
   return nodes;
 }
 
+/** Isian siswa sebagai teks, plus vonis pengecek (aria-invalid) kalau ada. */
+function describeField(el: HTMLInputElement | HTMLTextAreaElement): string {
+  if (el instanceof HTMLInputElement) {
+    if (el.type === "radio" || el.type === "checkbox") return el.checked ? "[dipilih siswa]" : "";
+    if (el.type === "hidden" || el.type === "password") return "";
+  }
+  const value = el.value.trim();
+  if (!value) return "[isian kosong]";
+  const verdict = el.getAttribute("aria-invalid") === "true" ? " ditandai SALAH oleh pengecek" : "";
+  return `[isian siswa: "${value}"${verdict}]`;
+}
+
 /**
- * Teks halaman yang sedang terlihat di layar (plus setengah layar di atas & bawah), maks `maxChars`.
- * Dikirim ke Kombi supaya ia tahu soal/aktivitas yang sedang dilihat siswa tanpa harus ditempel.
+ * Teks halaman yang sedang terlihat di layar (plus setengah layar di atas & bawah), maks `maxChars`,
+ * termasuk isi kotak jawaban siswa. Dikirim ke Kombi supaya ia tahu soal, jawaban siswa, dan
+ * vonis pengecek tanpa harus ditempel.
  * shortcut: rumus KaTeX ikut sebagai token MathML terpisah ("n ! ( n − r ) !"), struktur pecahan hilang.
  */
 export function extractVisibleText(root: HTMLElement, maxChars = 3000): string {
@@ -38,15 +51,36 @@ export function extractVisibleText(root: HTMLElement, maxChars = 3000): string {
   const parts: string[] = [];
   let total = 0;
 
-  for (const node of collectTextNodes(root)) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode: (node) => {
+      if (node instanceof Text) {
+        return node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+      return node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP; // elemen lain: lewati, tapi tetap telusuri anaknya
+    },
+  });
+
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node instanceof Text ? node.parentElement : (node as Element);
     // aria-hidden = salinan visual KaTeX (duplikat MathML) dan dekorasi
-    if (node.parentElement?.closest('[aria-hidden="true"]')) continue;
-    range.selectNodeContents(node);
-    const rect = range.getBoundingClientRect();
+    if (el?.closest('[aria-hidden="true"]')) continue;
+
+    let rect: DOMRect;
+    let text: string;
+    if (node instanceof Text) {
+      range.selectNodeContents(node);
+      rect = range.getBoundingClientRect();
+      text = node.textContent!.trim();
+    } else {
+      rect = (node as Element).getBoundingClientRect();
+      text = describeField(node as HTMLInputElement | HTMLTextAreaElement);
+      if (!text) continue;
+    }
     if (rect.width === 0 && rect.height === 0) continue; // tersembunyi
     if (rect.bottom < -margin || rect.top > window.innerHeight + margin) continue;
 
-    const text = node.textContent!.trim();
     parts.push(text);
     total += text.length + 1;
     if (total >= maxChars) break;

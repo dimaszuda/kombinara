@@ -23,6 +23,7 @@ export function Blank({
       type="text"
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      aria-invalid={status === "incorrect"}
       className={`mx-1 inline-block ${width} rounded-md border-2 px-2 py-0.5 text-center text-sm`}
       style={{ borderColor }}
     />

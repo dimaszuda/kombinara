@@ -138,8 +138,9 @@ function normalizeAnswer(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
-    .replace(/×/g, "x")
-    .replace(/\*/g, "x")
+    .replace(/[×·*]/g, "x")
+    .replace(/[−–]/g, "-") // minus unicode (dari teks rumus yang disalin)
+    .replace(/[…⋯]/g, "...")
     .replace(/÷/g, "/")
     .replace(/[：∶\:]/g, "/")
     .replace(/(\d)[.,](\d)/g, "$1$2")
@@ -152,6 +153,17 @@ function normalizeFinal(raw: string): string {
   const eqIdx = raw.lastIndexOf("=");
   const final = eqIdx >= 0 ? raw.slice(eqIdx + 1) : raw;
   return normalizeAnswer(final);
+}
+
+/** Bentuk umum n(n-1)...(n-r+1) dari jawaban ter-normalisasi: tanda kali, kurung, dan suku tengah
+ *  yang ditulis eksplisit ((n-2), (n-3)) dibuang, supaya semua penulisan yang setara cocok. */
+function canonicalPermProduct(normalized: string): string {
+  return normalized
+    .replace(/n-\(r-1\)/g, "n-r+1")
+    .replace(/[x()]/g, "")
+    .replace(/\.{2,}/g, "~") // elipsis
+    .replace(/\./g, "") // titik tunggal = tanda kali ("n.(n-1)")
+    .replace(/n-[2-9]/g, "");
 }
 
 function checkAnswer(got: string, expected: string): "correct" | "incorrect" {
@@ -1092,7 +1104,7 @@ function AktivitasDeepLearning1({ onComplete, readOnly = false, savedData }: { o
     {
       const got = normalizeFinal(pola_n_r);
       if (!got) errors.push("Baris n,r Cara belum diisi");
-      else if (!["nx(n-1)x...x(n-r+1)", "n(n-1)...(n-r+1)"].includes(got))
+      else if (canonicalPermProduct(got) !== "nn-1~n-r+1")
         errors.push("Baris n,r Cara kurang tepat");
 
       const gotFak = normalizeFinal(pola_n_r_fak);
