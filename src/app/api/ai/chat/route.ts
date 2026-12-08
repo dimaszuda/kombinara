@@ -45,7 +45,7 @@ interface ChatHistoryItem {
 const HISTORY_LIMIT = 11;
 /** Batas panjang teks dari client supaya token (biaya OpenAI) tetap terkendali. */
 const HISTORY_ITEM_MAX_CHARS = 3000;
-const QUESTION_MAX_CHARS = 4000; // sama dengan maxLength textarea di Chatbot.tsx
+const QUESTION_MAX_CHARS = 1000; // sama dengan INPUT_MAX_CHARS di Chatbot.tsx
 const SELECTION_MAX_CHARS = 3000;
 const SURROUNDING_MAX_CHARS = 1000;
 const PAGE_TEXT_MAX_CHARS = 4000;

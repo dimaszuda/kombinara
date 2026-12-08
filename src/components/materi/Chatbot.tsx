@@ -320,6 +320,9 @@ function ChatMessages({
   );
 }
 
+/** Harus sama dengan QUESTION_MAX_CHARS di src/app/api/ai/chat/route.ts. */
+const INPUT_MAX_CHARS = 1000;
+
 function ChatInput({
   value,
   onChange,
@@ -351,6 +354,21 @@ function ChatInput({
 
   return (
     <div style={{ padding: "12px 14px 16px", flexShrink: 0 }}>
+      {value.length >= INPUT_MAX_CHARS * 0.8 && (
+        <div
+          role="status"
+          style={{
+            fontSize: 12,
+            textAlign: "right",
+            margin: "0 8px 4px",
+            color: "#ffffff",
+            fontWeight: value.length >= INPUT_MAX_CHARS ? 700 : 400,
+          }}
+        >
+          {value.length}/{INPUT_MAX_CHARS} karakter
+          {value.length >= INPUT_MAX_CHARS && " — batas maksimal tercapai, persingkat pertanyaanmu"}
+        </div>
+      )}
       <div
         className="focus-within:ring-2 focus-within:ring-[#1A3D1C]"
         style={{
@@ -371,7 +389,7 @@ function ChatInput({
           placeholder="Ketik pertanyaan kamu..."
           className="placeholder:text-white/75"
           rows={1}
-          maxLength={4000}
+          maxLength={INPUT_MAX_CHARS}
           disabled={isLoading}
           style={{
             flex: 1,
